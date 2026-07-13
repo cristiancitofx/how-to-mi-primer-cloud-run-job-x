@@ -1,0 +1,2 @@
+# Sin dependencias externas
+# Los archivos Python solo utilizan módulos de la librería estándar de Python

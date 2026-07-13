@@ -1,0 +1,70 @@
+
+# Ignorar Entorno Virtual
+.venv/
+venv/
+env/
+ENV/
+
+# Ignorar Variables de entorno locales (NO subir a repositorio)
+.env
+.env.local
+.env.*.local
+
+# Ignorar Archivos de Python (compilados y caché)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Ignorar IDE y Editor 
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.project
+.pydevproject
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# Ignorar Archivos de Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.hypothesis/
+
+# Ignorar Archivos de Docker y Docker Compose
+Dockerfile*.bak
+docker-compose.override.yml
+
+# Ignorar rchivos temporales
+*.bak
+*.tmp
+*.temp
+*.log
+
+# Ignorar Archivos de Sistema Operativo
+Thumbs.db
+.DS_Store
