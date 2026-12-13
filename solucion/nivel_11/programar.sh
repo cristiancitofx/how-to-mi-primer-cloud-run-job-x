@@ -29,10 +29,25 @@ if ! existe_recurso gcloud scheduler jobs describe "$PROGRAMACION" --location="$
 fi
 
 echo; echo "== 5. Forzar una ejecución ahora, sin esperar a la hora en punto"
+antes="$(date -u +%Y-%m-%dT%H:%M:%S)"
 gcloud scheduler jobs run "$PROGRAMACION" --location="$REGION"
 
-echo; echo "== 6. Las últimas ejecuciones del job (la nueva tarda unos segundos en aparecer)"
-sleep 30
+echo; echo "== 6. Esperar a que el programador lance el job (puede tardar unos minutos)"
+# Cada 15 segundos, hasta 5 minutos: ¿hizo el programador un intento después del run?
+# (las fechas ISO en UTC se pueden comparar como texto)
+lanzado=""
+for espera in $(seq 15 15 300); do
+    sleep 15
+    intento="$(gcloud scheduler jobs describe "$PROGRAMACION" --location="$REGION" --format="value(lastAttemptTime)")"
+    if [[ -n "$intento" && "$intento" > "$antes" ]]; then lanzado="$espera"; break; fi
+done
+if [ -n "$lanzado" ]; then
+    echo "El programador lanzó el job (a los $lanzado segundos)"
+else
+    echo "Todavía no lo lanza: revisa en unos minutos con  gcloud run jobs executions list --job=$JOB"
+fi
+
+echo; echo "== 7. Las últimas ejecuciones del job"
 gcloud run jobs executions list --job="$JOB" --region="$REGION" --limit=3
 
 echo; echo "Para pausar la programación:  gcloud scheduler jobs pause $PROGRAMACION --location=$REGION"

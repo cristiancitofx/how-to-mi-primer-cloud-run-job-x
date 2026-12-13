@@ -47,12 +47,26 @@ Write-Host "`n== 4. Programar el job: cada hora, en punto (hora de Chile)"
 throw "Completa el TODO [4]"
 
 Write-Host "`n== 5. Forzar una ejecución ahora, sin esperar a la hora en punto"
+$antes = Get-Date
 # TODO [5] Ejecuta la programación ahora mismo.
 #   Pista: gcloud scheduler jobs run <programación> --location=...   (y su Comprobar-Paso)
 throw "Completa el TODO [5]"
 
-Write-Host "`n== 6. Las últimas ejecuciones del job (la nueva tarda unos segundos en aparecer)"
-Start-Sleep -Seconds 30
+Write-Host "`n== 6. Esperar a que el programador lance el job (puede tardar unos minutos)"
+# Cada 15 segundos, hasta 5 minutos: ¿hizo el programador un intento después del run?
+$lanzado = $false
+for ($espera = 0; $espera -lt 300; $espera += 15) {
+    Start-Sleep -Seconds 15
+    $intento = gcloud scheduler jobs describe $PROGRAMACION --location=$REGION --format="value(lastAttemptTime)"
+    if ($intento -and ([datetime]$intento -gt $antes)) { $lanzado = $true; break }
+}
+if ($lanzado) {
+    Write-Host "El programador lanzó el job (a los $($espera + 15) segundos)"
+} else {
+    Write-Host "Todavía no lo lanza: revisa en unos minutos con  gcloud run jobs executions list --job=$JOB"
+}
+
+Write-Host "`n== 7. Las últimas ejecuciones del job"
 gcloud run jobs executions list --job=$JOB --region=$REGION --limit=3
 Comprobar-Paso "gcloud run jobs executions list"
 

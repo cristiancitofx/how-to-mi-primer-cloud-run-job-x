@@ -2140,11 +2140,25 @@ if (-not (Existe-Recurso { gcloud scheduler jobs describe $PROGRAMACION --locati
 }
 
 Write-Host "`n== 5. Forzar una ejecución ahora, sin esperar a la hora en punto"
+$antes = Get-Date
 gcloud scheduler jobs run $PROGRAMACION --location=$REGION
 Comprobar-Paso "gcloud scheduler jobs run"
 
-Write-Host "`n== 6. Las últimas ejecuciones del job (la nueva tarda unos segundos en aparecer)"
-Start-Sleep -Seconds 30
+Write-Host "`n== 6. Esperar a que el programador lance el job (puede tardar unos minutos)"
+# Cada 15 segundos, hasta 5 minutos: ¿hizo el programador un intento después del run?
+$lanzado = $false
+for ($espera = 0; $espera -lt 300; $espera += 15) {
+    Start-Sleep -Seconds 15
+    $intento = gcloud scheduler jobs describe $PROGRAMACION --location=$REGION --format="value(lastAttemptTime)"
+    if ($intento -and ([datetime]$intento -gt $antes)) { $lanzado = $true; break }
+}
+if ($lanzado) {
+    Write-Host "El programador lanzó el job (a los $($espera + 15) segundos)"
+} else {
+    Write-Host "Todavía no lo lanza: revisa en unos minutos con  gcloud run jobs executions list --job=$JOB"
+}
+
+Write-Host "`n== 7. Las últimas ejecuciones del job"
 gcloud run jobs executions list --job=$JOB --region=$REGION --limit=3
 Comprobar-Paso "gcloud run jobs executions list"
 
@@ -2163,10 +2177,76 @@ Puntos clave:
 
 - **`--time-zone="America/Santiago"`**: sin zona horaria, el horario se interpreta en UTC, y el cambio de horario de verano lo desplazaría.
 - **Otra cuenta de servicio, con un solo permiso:** `programador-curso` puede ejecutar `hola-mundo-job` (`roles/run.invoker` sobre ese job) y nada más. Es distinta de `job-curso`, la cuenta **con la que corre** el job.
-- **`gcloud scheduler jobs run`** fuerza una ejecución ahora, para probar sin esperar a la hora en punto.
+- **`gcloud scheduler jobs run`** fuerza una ejecución ahora, para probar sin esperar a la hora en punto. Responde enseguida y sin escribir nada: solo **encarga** el intento. El programador lo hace después, a veces en segundos y a veces en unos minutos (la primera vez, recién creada la programación, tardó unos 4). Por eso el paso 6 no espera un tiempo fijo: pregunta cada 15 segundos por `lastAttemptTime`, la hora del último intento, hasta que sea posterior al `run`.
 - **Para detenerlo** sin borrarlo: `gcloud scheduler jobs pause`; para reanudarlo: `gcloud scheduler jobs resume`.
 
-⏳ *Salida real de Google Cloud pendiente.*
+Resultado real de la **primera ejecución**, pasos 1 a 4 (crea la programación):
+
+```text
+== 1. Activar la API de Cloud Scheduler
+Operation "operations/acf.p2-123456789012-c52449fc-d5c1-46d1-8eae-719d4a013a90" finished successfully.
+
+== 2. Cuenta de servicio del programador (si no existe)
+Created service account [programador-curso].
+Service account email: programador-curso@how-to-mi-primer-cloud-run-job.iam.gserviceaccount.com
+
+== 3. Permiso para ejecutar el job hola-mundo-job (y solo ese job)
+Updated IAM policy for job [hola-mundo-job].
+bindings:
+- members:
+  - serviceAccount:programador-curso@how-to-mi-primer-cloud-run-job.iam.gserviceaccount.com
+  role: roles/run.invoker
+etag: BwZii6vVx9Y=
+version: 1
+
+== 4. Programar el job: cada hora, en punto (hora de Chile)
+attemptDeadline: 180s
+httpTarget:
+  headers:
+    User-Agent: Google-Cloud-Scheduler
+  httpMethod: POST
+  oauthToken:
+    scope: https://www.googleapis.com/auth/cloud-platform
+    serviceAccountEmail: programador-curso@how-to-mi-primer-cloud-run-job.iam.gserviceaccount.com
+  uri: https://us-central1-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/how-to-mi-primer-cloud-run-job/jobs/hola-mundo-job:run
+name: projects/how-to-mi-primer-cloud-run-job/locations/us-central1/jobs/hola-mundo-cada-hora
+retryConfig:
+  maxBackoffDuration: 3600s
+  maxDoublings: 5
+  maxRetryDuration: 0s
+  minBackoffDuration: 5s
+schedule: 0 * * * *
+scheduleTime: '2026-12-13T23:00:00Z'
+state: ENABLED
+status:
+  code: -1
+timeZone: America/Santiago
+userUpdateTime: '2026-12-13T22:44:54.894407Z'
+```
+
+Resultado real de una **segunda ejecución**, pasos 5 a 7 (los pasos 1 a 4 ya no crean nada: los recursos existen):
+
+```text
+== 5. Forzar una ejecución ahora, sin esperar a la hora en punto
+
+== 6. Esperar a que el programador lance el job (puede tardar unos minutos)
+El programador lanzó el job (a los 15 segundos)
+
+== 7. Las últimas ejecuciones del job
+   JOB             EXECUTION             REGION       RUNNING  COMPLETE  CREATED                  RUN BY
+…  hola-mundo-job  hola-mundo-job-7486j  us-central1  0        0 / 1     2026-12-13 22:50:41 UTC  programador-curso@how-to-mi-primer-cloud-run-job.iam.gserviceaccount.com
+✔  hola-mundo-job  hola-mundo-job-sxfqt  us-central1  0        1 / 1     2026-12-13 22:48:56 UTC  programador-curso@how-to-mi-primer-cloud-run-job.iam.gserviceaccount.com
+✔  hola-mundo-job  hola-mundo-job-ps6q8  us-central1  0        1 / 1     2026-12-13 22:14:32 UTC  tu-correo@gmail.com
+
+Para pausar la programación:  gcloud scheduler jobs pause hola-mundo-cada-hora --location=us-central1
+```
+
+Cómo leerlo:
+
+- **`scheduleTime`** es el próximo disparo: `23:00 UTC`, que son las 20:00 en Santiago en verano. **`status: code: -1`** significa que todavía no ha hecho ningún intento.
+- **`uri`** es la dirección que llama el programador: la API de Cloud Run para **ejecutar** el job (`:run`). La llama con un token de `programador-curso` (`oauthToken`).
+- **`RUN BY`** cambia: las ejecuciones del nivel 7 las lanzaste tú, y las nuevas, `programador-curso`. La de arriba todavía está corriendo (`…`, `0 / 1`).
+- Lo que se ve en el paso 6 es el caso rápido. En la primera ejecución, el primer intento del programador llegó unos 4 minutos después del `run`.
 
 ### Lecciones del nivel 11
 
