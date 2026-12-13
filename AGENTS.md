@@ -17,6 +17,9 @@ El repositorio es una **plantilla de GitHub**: cada alumno crea su propia copia 
 | `ejercicios/nivel_XX/` | Una carpeta por nivel con huecos `TODO [1]`, `TODO [2]`… en `.py`, `Dockerfile` o `.ps1` |
 | `solucion/nivel_XX/` | Las mismas carpetas, resueltas y probadas; los `.ps1` tienen además su versión `.sh` |
 | `tests/` | `test_nivel_XX.py`: verifican los ejercicios; `conftest.py` carga los archivos, lee Dockerfiles y scripts, y salta los tests `docker` y `gcp` si no se pueden ejecutar |
+| `docs/guia-de-facturacion-y-alertas.md` | Activar la facturación, crear el presupuesto con alerta y verificarlo (Paso 7 de la guía) |
+| `docs/guia_de_cuentas_de_facturacion_en_gcp.md` | Conceptos: perfil de pagos, cuenta de facturación y proyectos |
+| `docs/social-preview.png` | Imagen de vista previa para GitHub (*Settings → Social preview*) |
 | `docs/logos/` | Logos de SNSI (no incluidos en la licencia MIT) |
 
 ## Comandos

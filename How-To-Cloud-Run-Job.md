@@ -259,6 +259,7 @@ Cada nivel tiene una carpeta, con el mismo contenido en `solucion/` (resuelto) y
 | `pytest.ini` | – | Configuración de pytest (carpeta `tests/` y marcas `docker` y `gcp`) | – |
 | `tests/conftest.py` | – | Carga tu archivo, lee Dockerfiles y scripts, y salta los tests que no se pueden ejecutar | – |
 | `AGENTS.md` y `CLAUDE.md` | – | Instrucciones para que los asistentes de IA actúen como tutores | Usar un asistente de IA como tutor |
+| `docs/guia-de-facturacion-y-alertas.md` | 5 | Activar la facturación, crear una alerta de presupuesto y verificarlo | Paso 7 |
 
 ---
 
@@ -636,10 +637,10 @@ Una **cuenta de servicio** es una identidad para programas, no para personas. El
 
 | Servicio | Capa gratuita (mensual, aproximada) | Uso del curso |
 | --- | --- | --- |
-| Cloud Run Jobs | Un cupo de vCPU-segundos y GiB-segundos | Unas pocas ejecuciones de segundos |
-| Artifact Registry | 0,5 GB de almacenamiento | Una imagen de ~50 MB comprimida |
+| Cloud Run Jobs | Un cupo de vCPU-segundos y GiB-segundos | Unas 15 tareas cortas (el programa corre en menos de un segundo) |
+| Artifact Registry | 0,5 GB de almacenamiento | 4 imágenes que comparten la base `python:3.13-slim`: unos 43 MB en total |
 | Secret Manager | Unas pocas versiones de secreto activas y miles de accesos | Un secreto |
-| Cloud Scheduler | 3 jobs programados por cuenta de facturación | Un job |
+| Cloud Scheduler | 3 jobs programados por cuenta de facturación | Una programación |
 
 Las cifras exactas cambian: revisar la página de precios de cada servicio. En todo caso, **la Parte 6 borra lo creado**, y conviene crear una **alerta de presupuesto** en la consola (*Facturación → Presupuestos y alertas*). El cálculo detallado está en [docs/guia-de-facturacion-y-alertas.md](docs/guia-de-facturacion-y-alertas.md).
 
@@ -669,7 +670,7 @@ def main():
 
 
 # sys.exit entrega el código de salida al sistema: Docker y Cloud Run lo leen
-# para saber si terminó bien (0) o con un error (distinto de 0)
+# para saber si el programa terminó bien (0) o con un error (distinto de 0)
 if __name__ == "__main__":
     sys.exit(main())
 ```
@@ -2466,6 +2467,10 @@ pytest tests/test_nivel_12.py -v -m gcp
 | `docker push` responde `denied` o `Unauthenticated request` | Docker no tiene credenciales para Artifact Registry | `gcloud auth configure-docker <región>-docker.pkg.dev` (nivel 6) |
 | La ejecución del job falla y sus logs dicen `exec format error` | La imagen es `arm64` (construida en un equipo ARM sin `--platform`) | Construir con `--platform linux/amd64` y volver a subirla (nivel 6) |
 | `gcloud logging read` no muestra nada | Los logs tardan unos segundos en llegar, o `--freshness` es muy corto | Esperar y repetir; aumentar `--freshness` |
+| `gcloud logging read` muestra líneas vacías | Son registros de auditoría de Google (`system_event`), sin texto | Añadir `AND textPayload:*` al filtro (nivel 7) |
+| Mensajes normales de `gcloud` salen en rojo, con `NativeCommandError` | En PowerShell 5.1, redirigir con `2>&1` convierte en "error" lo que `gcloud` escribe en stderr (`Updated property`, `Listed 0 items`) | No es un error: ejecutar sin `2>&1`, o mirar el código de salida |
+| `artifacts docker images list` muestra tres filas para una sola imagen | El índice `v1`, la imagen `amd64` y su *attestation* | Es lo normal (nivel 6) |
+| Después de `gcloud scheduler jobs run` no aparece la ejecución | El programador hace el intento más tarde: la primera vez tardó unos 4 minutos | Esperar; el paso 6 del nivel 11 lo comprueba cada 15 segundos |
 | El job del nivel 10 falla con `Permission denied on secret` | La cuenta del job no puede leer el secreto | Revisar el TODO [5] (`roles/secretmanager.secretAccessor` para `job-curso`) |
 | Cloud Scheduler registra `PERMISSION_DENIED` al ejecutar | La cuenta del programador no puede ejecutar el job | Revisar el TODO [3] del nivel 11 (`roles/run.invoker`) |
 | Los tests `gcp` fallan después del nivel 12 | La limpieza borró lo que comprueban | Es lo esperado (ver *Nivel 12*) |
