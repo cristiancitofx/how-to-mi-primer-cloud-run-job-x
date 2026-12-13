@@ -321,7 +321,7 @@ Elegir un camino:
 | Camino | Para quién | Cómo |
 | --- | --- | --- |
 | **Plantilla** (recomendado) | Tienes cuenta en GitHub y quieres guardar tu progreso en la nube | En la página del repositorio, pulsa **Use this template → Create a new repository** y clona tu copia: `git clone https://github.com/<tu-usuario>/<tu-repositorio>.git` |
-| **Clonar directamente** | Solo quieres practicar en tu computador | `git clone https://github.com/cristiancitofx/wks-cloud-run-test-basico-x.git` |
+| **Clonar directamente** | Solo quieres practicar en tu computador | `git clone https://github.com/cristiancitofx/wks-how-to-mi-primer-cloud-run-job-x.git` |
 
 Después, desde la carpeta de la copia:
 

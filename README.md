@@ -119,8 +119,8 @@ Para ejecutar solo los rápidos: `pytest -m "not docker and not gcp"`.
 
 | Camino | Para quién | Cómo |
 | --- | --- | --- |
-| **Plantilla** (recomendado) | Tienes cuenta en GitHub y quieres guardar tu progreso en la nube | En la [página del repositorio](https://github.com/cristiancitofx/wks-cloud-run-test-basico-x), pulsa **Use this template → Create a new repository**, ponle un nombre y clona tu copia: `git clone https://github.com/<tu-usuario>/<tu-repositorio>.git` |
-| **Clonar directamente** | Solo quieres practicar en tu computador | `git clone https://github.com/cristiancitofx/wks-cloud-run-test-basico-x.git` |
+| **Plantilla** (recomendado) | Tienes cuenta en GitHub y quieres guardar tu progreso en la nube | En la [página del repositorio](https://github.com/cristiancitofx/wks-how-to-mi-primer-cloud-run-job-x), pulsa **Use this template → Create a new repository**, ponle un nombre y clona tu copia: `git clone https://github.com/<tu-usuario>/<tu-repositorio>.git` |
+| **Clonar directamente** | Solo quieres practicar en tu computador | `git clone https://github.com/cristiancitofx/wks-how-to-mi-primer-cloud-run-job-x.git` |
 
 Con la plantilla, tu copia es un **repositorio nuevo e independiente**: tus cambios no afectan al original, y puedes subirlos a tu cuenta.
 
