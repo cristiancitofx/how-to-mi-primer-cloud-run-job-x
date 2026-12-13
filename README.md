@@ -110,7 +110,7 @@ Los niveles 5 a 12 usan una configuración común, `config.ps1`: el proyecto (el
 - **Python 3.10 o superior** y **git**
 - **Docker Desktop** (Windows y macOS) o Docker Engine (Linux)
 - **PowerShell** (viene con Windows). En Linux y macOS: PowerShell 7, o los scripts `.sh` equivalentes de `solucion/`
-- Desde el nivel 5: una **cuenta de Google Cloud** con facturación activada y la **Google Cloud CLI** (`gcloud`). Lo que hace el curso cabe en la capa gratuita, y el nivel 12 lo borra todo
+- Desde el nivel 5: una **cuenta de Google Cloud** con facturación activada y la **Google Cloud CLI** (`gcloud`). Lo que hace el curso cabe en la capa gratuita, y el nivel 12 lo borra todo. Cómo activarla y crear una alerta de presupuesto: [docs/guia-de-facturacion-y-alertas.md](docs/guia-de-facturacion-y-alertas.md)
 - **8 GB de RAM** y unos **5 GB libres en disco**
 
 ## Empieza ahora

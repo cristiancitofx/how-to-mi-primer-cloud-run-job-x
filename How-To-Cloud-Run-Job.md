@@ -520,7 +520,9 @@ Para resolverlo, en la consola: [console.cloud.google.com/billing](https://conso
 gcloud billing projects link <ID_DEL_PROYECTO> --billing-account=<ID_DE_LA_CUENTA>
 ```
 
-3. Crear una **alerta de presupuesto** baja (por ejemplo, USD 5) en *Facturación → Presupuestos y alertas*: avisa por correo si el gasto pasa de esa cifra.
+3. Crear una **alerta de presupuesto** baja (por ejemplo, 1 USD o 1.000 CLP) en *Facturación → Presupuestos y alertas*: avisa por correo si el gasto pasa de esa cifra.
+
+Los tres pasos, con lo que muestra cada comando, el cálculo de costos del curso y cómo crear el presupuesto desde la terminal, están en [docs/guia-de-facturacion-y-alertas.md](docs/guia-de-facturacion-y-alertas.md).
 
 El script del nivel 5 comprueba la facturación antes de hacer nada y se detiene con un mensaje claro si no está activa.
 
@@ -639,7 +641,7 @@ Una **cuenta de servicio** es una identidad para programas, no para personas. El
 | Secret Manager | Unas pocas versiones de secreto activas y miles de accesos | Un secreto |
 | Cloud Scheduler | 3 jobs programados por cuenta de facturación | Un job |
 
-Las cifras exactas cambian: revisar la página de precios de cada servicio. En todo caso, **la Parte 6 borra lo creado**, y conviene crear una **alerta de presupuesto** en la consola (*Facturación → Presupuestos y alertas*).
+Las cifras exactas cambian: revisar la página de precios de cada servicio. En todo caso, **la Parte 6 borra lo creado**, y conviene crear una **alerta de presupuesto** en la consola (*Facturación → Presupuestos y alertas*). El cálculo detallado está en [docs/guia-de-facturacion-y-alertas.md](docs/guia-de-facturacion-y-alertas.md).
 
 ---
 
