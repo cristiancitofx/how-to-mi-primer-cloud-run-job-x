@@ -119,8 +119,8 @@ Los niveles 5 a 12 usan una configuración común, `config.ps1`: el proyecto (el
 
 | Camino | Para quién | Cómo |
 | --- | --- | --- |
-| **Plantilla** (recomendado) | Tienes cuenta en GitHub y quieres guardar tu progreso en la nube | En la [página del repositorio](https://github.com/cristiancitofx/wks-how-to-mi-primer-cloud-run-job-x), pulsa **Use this template → Create a new repository**, ponle un nombre y clona tu copia: `git clone https://github.com/<tu-usuario>/<tu-repositorio>.git` |
-| **Clonar directamente** | Solo quieres practicar en tu computador | `git clone https://github.com/cristiancitofx/wks-how-to-mi-primer-cloud-run-job-x.git` |
+| **Plantilla** (recomendado) | Tienes cuenta en GitHub y quieres guardar tu progreso en la nube | En la [página del repositorio](https://github.com/cristiancitofx/how-to-mi-primer-cloud-run-job-x), pulsa **Use this template → Create a new repository**, ponle un nombre y clona tu copia: `git clone https://github.com/<tu-usuario>/<tu-repositorio>.git` |
+| **Clonar directamente** | Solo quieres practicar en tu computador | `git clone https://github.com/cristiancitofx/how-to-mi-primer-cloud-run-job-x.git` |
 
 Con la plantilla, tu copia es un **repositorio nuevo e independiente**: tus cambios no afectan al original, y puedes subirlos a tu cuenta.
 
