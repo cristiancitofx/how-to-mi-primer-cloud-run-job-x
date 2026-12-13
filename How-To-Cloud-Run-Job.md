@@ -1293,7 +1293,64 @@ Ejecutar (con Docker Desktop abierto):
 powershell -ExecutionPolicy Bypass -File solucion/nivel_06/subir_imagen.ps1
 ```
 
-⏳ *Salida real pendiente.*
+Resultado real (primera ejecución; `[...]` marca líneas omitidas: el `build` muestra cada capa, y el `push`, cientos de líneas `Waiting` mientras sube):
+
+```text
+== 1. Repositorio curso-cloud-run en Artifact Registry
+Create request issued for: [curso-cloud-run]
+Waiting for operation [projects/how-to-mi-primer-cloud-run-job/locations/us-central1/operations/af525741-...] to complete...
+...................................................done.
+Created repository [curso-cloud-run].
+Encryption: Google-managed key
+Repository Size: 0.000MB
+projects/how-to-mi-primer-cloud-run-job/locations/us-central1/repositories/curso-cloud-run
+
+== 2. Docker usa las credenciales de gcloud para us-central1-docker.pkg.dev
+Adding credentials for: us-central1-docker.pkg.dev
+Docker configuration file updated.
+
+== 3. Construir la imagen para linux/amd64 (la arquitectura de Cloud Run)
+#0 building with "desktop-linux" instance using docker driver
+[...]
+#11 exporting to image
+#11 exporting layers done
+#11 exporting manifest sha256:b13bfd1230c8873e85696cf6d7bd001109016c68736d41141948b9cd2af58b14 done
+#11 exporting config sha256:ffc5d7776eb98312ef6c7405637ac2b33e5bf9bef5aa38d4dcde956496ecd90d done
+#11 exporting attestation manifest sha256:02311b466b238c213ac00161f03095d1d60fb44d29ffb1e2703da3018d75f3df 0.0s done
+#11 exporting manifest list sha256:ab1f75046ae782e0b717b362b2f69f0152633b91d937f37576a7f0cec4b368b8 0.0s done
+#11 naming to us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/hola-mundo:v1 done
+#11 DONE 0.1s
+
+== 4. Subir la imagen
+The push refers to repository [us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/hola-mundo]
+0a69011ed158: Waiting
+[...]
+a505ab2f84b6: Pushed
+44136fa355b3: Pushed
+[...]
+4f4fb700ef54: Layer already exists
+[...]
+3b257888febe: Pushed
+v1: digest: sha256:ab1f75046ae782e0b717b362b2f69f0152633b91d937f37576a7f0cec4b368b8 size: 856
+
+== 5. Imágenes del repositorio
+Listing items under project how-to-mi-primer-cloud-run-job, location us-central1, repository curso-cloud-run.
+
+IMAGE                                                                                 DIGEST                                                                   TAGS  CREATE_TIME          UPDATE_TIME          SIZE
+us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/hola-mundo  sha256:02311b466b238c213ac00161f03095d1d60fb44d29ffb1e2703da3018d75f3df        2026-12-13T19:10:33  2026-12-13T19:10:33  1557
+us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/hola-mundo  sha256:ab1f75046ae782e0b717b362b2f69f0152633b91d937f37576a7f0cec4b368b8  v1    2026-12-13T19:10:35  2026-12-13T19:10:35
+us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/hola-mundo  sha256:b13bfd1230c8873e85696cf6d7bd001109016c68736d41141948b9cd2af58b14        2026-12-13T19:10:33  2026-12-13T19:10:33  43064564
+```
+
+**¿Por qué tres filas, si se subió una sola imagen?** Docker Desktop guarda la imagen como un pequeño **índice** que apunta a sus partes, y `push` sube las tres. Se reconocen por el *digest* que mostró el `build`:
+
+| Fila | Digest | Qué es | Tamaño |
+| --- | --- | --- | --- |
+| Con la etiqueta `v1` | `ab1f75…` (*manifest list*) | El **índice**: la lista de lo que contiene la imagen. Es lo que se descarga al pedir `hola-mundo:v1` | (no se muestra) |
+| Sin etiqueta, ~43 MB | `b13bfd…` (*manifest*) | La imagen de verdad, para `linux/amd64`: las capas de `python:3.13-slim` y del programa | 43.064.564 bytes |
+| Sin etiqueta, 1.557 bytes | `02311b…` (*attestation manifest*) | Una **constancia de construcción** (*provenance*): cómo y con qué se construyó la imagen | 1.557 bytes |
+
+Las dos filas sin etiqueta no son imágenes viejas ni repetidas: forman parte de `v1`. El espacio ocupado en el repositorio es el de las capas, unos 43 MB, lejos de los 0,5 GB de la capa gratuita.
 
 ### Lecciones del nivel 6
 
