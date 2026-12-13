@@ -637,7 +637,7 @@ Una **cuenta de servicio** es una identidad para programas, no para personas. El
 
 | Servicio | Capa gratuita (mensual, aproximada) | Uso del curso |
 | --- | --- | --- |
-| Cloud Run Jobs | Un cupo de vCPU-segundos y GiB-segundos | Unas 15 tareas cortas (el programa corre en menos de un segundo) |
+| Cloud Run Jobs | 240.000 vCPU-segundos y 450.000 GiB-segundos | 9 ejecuciones con 16 tareas. Cada tarea se cobra con un mínimo de 1 minuto: menos del 1 % de la capa |
 | Artifact Registry | 0,5 GB de almacenamiento | 4 imágenes que comparten la base `python:3.13-slim`: unos 43 MB en total |
 | Secret Manager | Unas pocas versiones de secreto activas y miles de accesos | Un secreto |
 | Cloud Scheduler | 3 jobs programados por cuenta de facturación | Una programación |

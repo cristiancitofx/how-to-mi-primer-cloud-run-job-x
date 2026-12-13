@@ -15,18 +15,20 @@ Si quieres entender primero cómo se relacionan el perfil de pagos, la cuenta de
 
 Con lo que hace el curso, **no debería**: todo cabe con mucho margen en la capa gratuita de Google Cloud. Aun así, Google exige una cuenta de facturación con un medio de pago para activar Cloud Run y Artifact Registry.
 
-Cálculo para el curso completo (región `us-central1`, jobs con 1 vCPU y 512 MiB, programas que terminan en segundos):
+Cálculo para el curso completo, con lo que se usó de verdad al ejecutarlo (región `us-central1`, jobs con 1 vCPU y 512 MiB):
 
-| Servicio          | Lo que usa el curso                                                 | Capa gratuita mensual (aproximada)          | Uso de la capa |
-| ----------------- | ------------------------------------------------------------------- | ------------------------------------------- | -------------- |
-| Cloud Run Jobs    | ~15 ejecuciones de ~20 s: unos **300 vCPU·s**                | 180.000 vCPU·s y 360.000 GiB·s            | < 1 %          |
-| Artifact Registry | ~5 imágenes que comparten la base `python:3.13-slim`: 50–120 MB | 0,5 GB                                      | 10–25 %       |
-| Secret Manager    | 1 secreto, pocas lecturas                                           | 6 versiones activas y 10.000 accesos        | Gratis         |
-| Cloud Scheduler   | 1 programación                                                     | 3 programaciones por cuenta de facturación | Gratis         |
-| Cloud Logging     | Unos KB de logs                                                     | 50 GiB                                      | Gratis         |
-| Red               | Subir imágenes y descargarlas en la misma región                  | —                                          | Gratis         |
+| Servicio | Lo que usa el curso | Capa gratuita mensual | Uso de la capa |
+| --- | --- | --- | --- |
+| Cloud Run Jobs | 9 ejecuciones con 16 tareas, contando los reintentos. Cada tarea se cobra desde que arranca la instancia, con un **mínimo de 1 minuto**: unos **1.000 a 2.000 vCPU·s** | 240.000 vCPU·s y 450.000 GiB·s | < 1 % |
+| Artifact Registry | 4 imágenes que comparten la base `python:3.13-slim`: unos 43 MB | 0,5 GB | ~10 % |
+| Secret Manager | 1 secreto, pocas lecturas | 6 versiones activas y 10.000 accesos | Gratis |
+| Cloud Scheduler | 1 programación | 3 programaciones por cuenta de facturación (cada una adicional: USD 0,10 cada 31 días; una en pausa también cuenta) | Gratis |
+| Cloud Logging | Unos KB de logs | 50 GiB | Gratis |
+| Red | Subir imágenes y descargarlas en la misma región | — | Gratis |
 
-**Si olvidas el nivel 12** (la limpieza), lo que sigue funcionando es la programación del nivel 11: ejecuta el job cada hora, unas 720 veces al mes. Son unos 14.400 vCPU·s, menos del 10 % de la capa gratuita. Sigue siendo gratis, pero **ejecuta el nivel 12 igual**.
+Cifras de las páginas de precios de [Cloud Run](https://cloud.google.com/run/pricing), [Artifact Registry](https://cloud.google.com/artifact-registry/pricing), [Secret Manager](https://cloud.google.com/secret-manager/pricing) y [Cloud Scheduler](https://cloud.google.com/scheduler/pricing), consultadas el 13 de diciembre de 2026.
+
+**Si olvidas el nivel 12** (la limpieza), lo que sigue funcionando es la programación del nivel 11: ejecuta el job cada hora, unas 720 veces al mes. Con 1 a 2 minutos cobrados por ejecución, son unos 43.000 a 86.000 vCPU·s: entre el 18 % y el 36 % de la capa gratuita de Cloud Run. Sigue siendo gratis, pero **ejecuta el nivel 12 igual**.
 
 Cuándo **sí** podría haber un cargo:
 
