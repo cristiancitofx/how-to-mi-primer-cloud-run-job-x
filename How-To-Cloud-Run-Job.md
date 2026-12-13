@@ -1185,7 +1185,32 @@ Resultado real **sin facturación**: el script se detiene en el paso 1, sin toca
 El proyecto how-to-mi-primer-cloud-run-job no tiene facturación activa: vincúlalo a una cuenta de facturación (Paso 7 de la guía)
 ```
 
-Con la facturación activa: ⏳ *salida real pendiente*.
+Resultado real **con la facturación activa** (primera ejecución):
+
+```text
+== Proyecto: how-to-mi-primer-cloud-run-job   Región: us-central1
+
+== 1. ¿Tiene el proyecto la facturación activa?
+Facturación activa
+
+== 2. Región por defecto de Cloud Run
+Updated property [run/region].
+
+== 3. Activar las APIs del curso (la primera vez tarda hasta un minuto)
+Operation "operations/acf.p2-123456789012-1d7148c4-0717-4e1d-98a2-811bccc939d0" finished successfully.
+
+== 4. Cuenta de servicio con la que se ejecutarán los jobs
+Created service account [job-curso].
+Service account email: job-curso@how-to-mi-primer-cloud-run-job.iam.gserviceaccount.com
+job-curso@how-to-mi-primer-cloud-run-job.iam.gserviceaccount.com
+
+== 5. APIs activas
+artifactregistry.googleapis.com
+iam.googleapis.com
+run.googleapis.com
+```
+
+El correo de la cuenta aparece dos veces: la primera la escribe `create` al crearla, y la segunda, el `describe` que viene después. Si ejecutas el script otra vez, el paso 4 ya no la crea (`Existe-Recurso`) y solo aparece la segunda línea. Los tests del nivel 5 (`pytest tests/test_nivel_05.py -v`) comprueban lo mismo que el paso 5: facturación, región, APIs y cuenta de servicio.
 
 ### Lecciones del nivel 5
 
