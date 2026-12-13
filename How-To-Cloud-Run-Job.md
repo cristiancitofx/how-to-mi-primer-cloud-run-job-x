@@ -1119,7 +1119,7 @@ Puntos clave:
 - **`Publicar-Imagen`**: lo que enseña el nivel 6 (construir para `linux/amd64` y subir), en una función. La usan los niveles 8 a 10.
 - La versión bash (`solucion/config.sh`) hace lo mismo para los scripts `.sh`.
 
-> ⏳ **Salidas reales pendientes.** Los resultados de los niveles 5 a 12 se completarán al ejecutar los scripts en un proyecto con la facturación activa. Los comandos y opciones de esta parte están comprobados con la ayuda de `gcloud` 595 (`gcloud <comando> --help`), y los programas de los niveles 8 a 10, con Docker.
+> **Salidas reales.** Los resultados de los niveles 5 a 12 se obtuvieron ejecutando los scripts de `solucion/` en un proyecto nuevo, con `gcloud` 595 y Docker Desktop 29, el 13 de diciembre de 2026. Se cambiaron el número del proyecto, el ID de la cuenta de facturación y el correo; las líneas largas de progreso están acortadas con `[...]`.
 
 ## Nivel 5 – Preparar Google Cloud
 
@@ -2353,7 +2353,73 @@ powershell -ExecutionPolicy Bypass -File solucion/nivel_12/limpiar.ps1
 pytest tests/test_nivel_12.py -v -m gcp      # comprueba que no queda nada
 ```
 
-⏳ *Salida real pendiente.*
+Resultado real:
+
+```text
+== Se borrará lo creado por el curso en el proyecto how-to-mi-primer-cloud-run-job (us-central1)
+
+== 1. La programación de Cloud Scheduler (nivel 11)
+Deleted job [hola-mundo-cada-hora].
+
+== 2. Los jobs de Cloud Run (niveles 7 a 10)
+Deleting [hola-mundo-job]...
+.........done.
+Deleted job [hola-mundo-job].
+Deleting [reintentos-job]...
+..........[...]..........done.
+Deleted job [reintentos-job].
+Deleting [paralelo-job]...
+.........done.
+Deleted job [paralelo-job].
+Deleting [secreto-job]...
+.........done.
+Deleted job [secreto-job].
+
+== 3. El secreto (nivel 10)
+Deleted secret [clave-api].
+
+== 4. Las cuentas de servicio (niveles 5 y 11)
+deleted service account [job-curso@how-to-mi-primer-cloud-run-job.iam.gserviceaccount.com]
+deleted service account [programador-curso@how-to-mi-primer-cloud-run-job.iam.gserviceaccount.com]
+
+== 5. El repositorio de Artifact Registry, con todas sus imágenes (nivel 6)
+Delete request issued for: [curso-cloud-run]
+Waiting for operation [projects/how-to-mi-primer-cloud-run-job/locations/us-central1/operations/d4a9541c-...] to complete...
+..........done.
+Deleted repository [curso-cloud-run].
+
+== 6. Las imágenes del curso en tu equipo
+Borrada us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/secreto:v1
+Borrada us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/paralelo:v1
+Borrada us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/reintentos:v1
+Borrada us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/hola-mundo:v1
+Borrada hola-mundo:basico
+Borrada hola-mundo:variables-env
+Borrada hola-mundo:nivel4
+
+== 7. Lo que queda: debería estar todo vacío
+Listed 0 items.
+Listing items under project how-to-mi-primer-cloud-run-job, location us-central1.
+
+Listed 0 items.
+
+Las APIs activadas siguen activas, pero no cuestan nada si no se usan.
+Para borrar el proyecto entero:  gcloud projects delete how-to-mi-primer-cloud-run-job
+```
+
+Y los tests:
+
+```text
+tests/test_nivel_12.py::test_gcp_no_quedan_jobs PASSED
+tests/test_nivel_12.py::test_gcp_no_queda_el_repositorio PASSED
+tests/test_nivel_12.py::test_gcp_no_quedan_cuentas PASSED
+```
+
+Cómo leerlo:
+
+- **El paso 6 borra también las imágenes de la Parte 3** (`hola-mundo:basico`, `variables-env`, `nivel4`). Después, `docker image ls` ya no muestra ninguna imagen del curso. Lo que sí queda es la **caché de construcción** (las capas de `python:3.13-slim` y de cada paso del Dockerfile, que hacen rápido el siguiente `build`); para liberar también ese espacio: `docker builder prune`.
+- **`gcloud iam service-accounts list`** todavía muestra una cuenta, `<número>-compute@developer.gserviceaccount.com`. No la creó el curso: Google la crea al activar Cloud Run, y es la que usaría un job sin `--service-account`. No cuesta nada.
+- **El presupuesto de la [guía de facturación](docs/guia-de-facturacion-y-alertas.md) sigue activo**, y no hace falta borrarlo: no cuesta nada y seguirá avisando si aparece un cargo.
 
 > Después de la limpieza, los tests `gcp` de los niveles 5 a 11 fallan (lo que comprueban ya no existe), y los del nivel 12 pasan. Es lo esperado.
 
