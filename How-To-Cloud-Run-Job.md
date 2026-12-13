@@ -55,7 +55,7 @@ Cada nivel tiene su propia carpeta (`nivel_02/`, `nivel_03/`…) porque Docker c
 
 ### Qué es un TODO
 
-Del inglés *"to do"* ("por hacer"): es cada **hueco** que hay que completar en un ejercicio. Los huecos están numerados (`TODO [1]`, `TODO [2]`…) y cada uno trae un comentario con lo que hay que hacer y una pista. En este curso hay huecos en tres tipos de archivo:
+TODO (*to-do*) no es una sigla: es el inglés *"to do"* ("por hacer"), escrito junto y en mayúsculas. Es la marca que usan los programadores en sus comentarios para señalar lo pendiente, y editores como VS Code la resaltan. En este curso, es cada **hueco** que hay que completar en un ejercicio. Los huecos están numerados (`TODO [1]`, `TODO [2]`…) y cada uno trae un comentario con lo que hay que hacer y una pista. En este curso hay huecos en tres tipos de archivo:
 
 | Archivo | Lo que hay en el hueco | Qué hacer |
 | --- | --- | --- |

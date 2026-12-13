@@ -46,7 +46,7 @@ solucion/     ← las mismas carpetas, resueltas y probadas
 tests/        ← un test de verificación por nivel: te dice qué TODO falta o está mal
 ```
 
-**¿Qué es un TODO?** Del inglés *"to do"* ("por hacer"): es cada hueco que hay que completar en un ejercicio, numerado `TODO [1]`, `TODO [2]`… Cada uno trae un comentario con lo que hay que hacer y una pista. Hay huecos en programas Python, en Dockerfiles y en scripts de PowerShell. Se completan en orden y sin cambiar los nombres de funciones, variables y archivos, porque los tests los buscan por su nombre. Cuando un test falla, su mensaje empieza por el número del TODO que hay que revisar.
+**¿Qué es un TODO?** TODO (*to-do*) no es una sigla: es el inglés *"to do"* ("por hacer"), escrito junto y en mayúsculas, la marca que usan los programadores en sus comentarios para señalar lo pendiente. En este curso es cada hueco que hay que completar en un ejercicio, numerado `TODO [1]`, `TODO [2]`… Cada uno trae un comentario con lo que hay que hacer y una pista. Hay huecos en programas Python, en Dockerfiles y en scripts de PowerShell. Se completan en orden y sin cambiar los nombres de funciones, variables y archivos, porque los tests los buscan por su nombre. Cuando un test falla, su mensaje empieza por el número del TODO que hay que revisar.
 
 Para cada nivel:
 
