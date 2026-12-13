@@ -1574,7 +1574,7 @@ def main():
     fallos = leer_entero("FALLOS_SIMULADOS")
 
     if debe_fallar(intento, fallos):
-        # Los errores van a stderr: Cloud Logging los marca con gravedad ERROR
+        # Los errores van a stderr: Cloud Run los guarda aparte, en el log run.googleapis.com/stderr
         print(f"Intento {intento}: error simulado ({fallos} fallos programados)", file=sys.stderr)
         return 1
 
@@ -1631,10 +1631,10 @@ Write-Host "`n== 5. Las ejecuciones del job"
 gcloud run jobs executions list --job=$JOB_REINTENTOS --region=$REGION --limit=2
 Comprobar-Paso "gcloud run jobs executions list"
 
-Write-Host "`n== 6. Los logs: ERROR para lo que el programa escribió en stderr"
+Write-Host "`n== 6. Los logs de todos los intentos (del más nuevo al más antiguo)"
 Start-Sleep -Seconds 20
 gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_REINTENTOS AND textPayload:*" `
-    --freshness=15m --limit=12 --format="value(timestamp,severity,textPayload)"
+    --freshness=15m --limit=14 --format="value(timestamp,severity,textPayload)"
 Comprobar-Paso "gcloud logging read"
 ```
 
@@ -1643,9 +1643,78 @@ Puntos clave:
 - **`--max-retries=3`**: cada tarea puede intentarse hasta 4 veces (1 + 3 reintentos). Con 2 fallos simulados, el intento 2 termina bien y la ejecución es correcta.
 - **Con 5 fallos, los reintentos no alcanzan:** la ejecución falla, y `gcloud run jobs execute --wait` termina con error. El script lo **espera**: por eso, en ese paso, no usa `Comprobar-Paso`, sino que revisa `$LASTEXITCODE` al revés.
 - **`--task-timeout=60s`**: un intento que tarda más se detiene y cuenta como fallido. Evita que un programa colgado consuma recursos sin fin (el valor por defecto es 10 minutos).
-- **stderr es ERROR en Cloud Logging:** lo que el programa escribe con `print(..., file=sys.stderr)` aparece con gravedad `ERROR`, y lo de `print(...)` normal, como `INFO`/`DEFAULT`. Así se filtran los errores en la consola.
+- **stdout y stderr van a logs distintos:** Cloud Run guarda lo que el programa escribe con `print(...)` en el log `run.googleapis.com/stdout`, y lo de `print(..., file=sys.stderr)`, en `run.googleapis.com/stderr`. Ninguno de los dos lleva gravedad (la columna sale vacía): la que sí la tiene es la línea que añade Cloud Run al terminar, `Container called exit(1).` como `WARNING` y `exit(0)` como `INFO`. Para ver solo los errores del programa se filtra por el nombre del log:
 
-⏳ *Salida real de Google Cloud pendiente.*
+```bash
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=reintentos-job AND logName:stderr" --freshness=30m --format="value(timestamp,textPayload)"
+```
+
+- **`--limit=14`**: las dos ejecuciones suman 7 intentos (3 + 4), y cada intento deja 2 líneas.
+
+Resultado real (primera ejecución; `[...]` marca líneas omitidas: el detalle del `push`, los avisos de `deploy` y `execute` iguales a los del nivel 7, y las filas de puntos acortadas). La ejecución con 5 fallos tardó unos 6 minutos: cada intento vuelve a arrancar el contenedor.
+
+```text
+== 1. Construir y subir la imagen reintentos:v1
+sha256:219f4774a2ffdb69d5b41ddf78a7bdd65e15f69eeaae5ed0517e3a3d49d30cbf
+us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/reintentos:v1
+
+== 2. Crear el job: hasta 3 reintentos por tarea, 2 fallos simulados
+Deploying container to Cloud Run job [reintentos-job] in project [how-to-mi-primer-cloud-run-job] region [us-central1]
+Creating job...
+Done.
+Job [reintentos-job] has successfully been deployed.
+[...]
+
+== 3. Ejecutarlo: los intentos 0 y 1 fallan, el 2 termina bien
+Creating execution...
+Provisioning resources..............................done
+Starting execution...........[...]
+Running execution............[...]
+Done.
+Execution [reintentos-job-bvsjz] has successfully completed.
+[...]
+
+== 4. Una ejecución con 5 fallos: 1 intento + 3 reintentos no alcanzan
+Creating execution...
+Provisioning resources..................done
+Starting execution...........[...]
+Running execution............[...]
+Executing job failed
+ERROR: (gcloud.run.jobs.execute) The execution failed.
+
+View details about this execution by running:
+gcloud run jobs executions describe reintentos-job-7r4qs
+[...]
+La ejecución falló, como se esperaba: la tarea agotó sus reintentos (código 1)
+
+== 5. Las ejecuciones del job
+   JOB             EXECUTION             REGION       RUNNING  COMPLETE  CREATED                  RUN BY
+X  reintentos-job  reintentos-job-7r4qs  us-central1  0        0 / 1     2026-12-13 22:23:41 UTC  tu-correo@gmail.com
+✔  reintentos-job  reintentos-job-bvsjz  us-central1  0        1 / 1     2026-12-13 22:19:37 UTC  tu-correo@gmail.com
+
+== 6. Los logs de todos los intentos (del más nuevo al más antiguo)
+2026-12-13T22:29:13.971833Z	WARNING	Container called exit(1).
+2026-12-13T22:29:13.954016Z		Intento 3: error simulado (5 fallos programados)
+2026-12-13T22:27:47.323483Z	WARNING	Container called exit(1).
+2026-12-13T22:27:47.262322Z		Intento 2: error simulado (5 fallos programados)
+2026-12-13T22:26:16.551646Z	WARNING	Container called exit(1).
+2026-12-13T22:26:16.497496Z		Intento 1: error simulado (5 fallos programados)
+2026-12-13T22:24:50.497276Z	WARNING	Container called exit(1).
+2026-12-13T22:24:50.472685Z		Intento 0: error simulado (5 fallos programados)
+2026-12-13T22:23:23.604962Z	INFO	Container called exit(0).
+2026-12-13T22:23:23.562396Z		Intento 2: trabajo terminado
+2026-12-13T22:21:55.392831Z	WARNING	Container called exit(1).
+2026-12-13T22:21:55.346841Z		Intento 1: error simulado (2 fallos programados)
+2026-12-13T22:20:24.769510Z	WARNING	Container called exit(1).
+2026-12-13T22:20:24.716116Z		Intento 0: error simulado (2 fallos programados)
+```
+
+Cómo leerlo:
+
+- **El `ERROR` del paso 4 es el resultado esperado:** `gcloud` termina con código 1 porque la ejecución falló, y el script lo comprueba al revés (si **no** fallara, se detendría con un error).
+- **`COMPLETE 0 / 1`** con una `X`: la única tarea de esa ejecución agotó sus 4 intentos.
+- **Los intentos se ven en los logs:** `Intento 0, 1, 2…` es la variable `CLOUD_RUN_TASK_ATTEMPT`. Entre uno y otro pasa más de un minuto: Cloud Run arranca un contenedor nuevo para cada reintento.
+- **La columna de gravedad está vacía en las líneas del programa** y tiene `WARNING`/`INFO` en las de Cloud Run (ver *Puntos clave*).
 
 ### Lecciones del nivel 8
 

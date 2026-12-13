@@ -24,7 +24,7 @@ def main():
     fallos = leer_entero("FALLOS_SIMULADOS")
 
     if debe_fallar(intento, fallos):
-        # Los errores van a stderr: Cloud Logging los marca con gravedad ERROR
+        # Los errores van a stderr: Cloud Run los guarda aparte, en el log run.googleapis.com/stderr
         print(f"Intento {intento}: error simulado ({fallos} fallos programados)", file=sys.stderr)
         return 1
 

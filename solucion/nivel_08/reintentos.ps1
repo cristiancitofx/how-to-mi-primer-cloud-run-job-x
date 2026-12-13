@@ -35,8 +35,8 @@ Write-Host "`n== 5. Las ejecuciones del job"
 gcloud run jobs executions list --job=$JOB_REINTENTOS --region=$REGION --limit=2
 Comprobar-Paso "gcloud run jobs executions list"
 
-Write-Host "`n== 6. Los logs: ERROR para lo que el programa escribió en stderr"
+Write-Host "`n== 6. Los logs de todos los intentos (del más nuevo al más antiguo)"
 Start-Sleep -Seconds 20
 gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_REINTENTOS AND textPayload:*" `
-    --freshness=15m --limit=12 --format="value(timestamp,severity,textPayload)"
+    --freshness=15m --limit=14 --format="value(timestamp,severity,textPayload)"
 Comprobar-Paso "gcloud logging read"
