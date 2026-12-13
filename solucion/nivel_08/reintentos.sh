@@ -30,5 +30,5 @@ gcloud run jobs executions list --job="$JOB_REINTENTOS" --region="$REGION" --lim
 
 echo; echo "== 6. Los logs: ERROR para lo que el programa escribió en stderr"
 sleep 20
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_REINTENTOS" \
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_REINTENTOS AND textPayload:*" \
     --freshness=15m --limit=12 --format="value(timestamp,severity,textPayload)"

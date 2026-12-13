@@ -49,7 +49,8 @@ Write-Host "`n== 6. Los logs (Cloud Logging tarda unos segundos en recibirlos)"
 Start-Sleep -Seconds 20
 # TODO [5] Lee los logs del job de los últimos 15 minutos (hasta 10 líneas), mostrando
 #   solo la hora y el texto.
-#   - El filtro:  "resource.type=cloud_run_job AND resource.labels.job_name=$JOB"
+#   - El filtro:  "resource.type=cloud_run_job AND resource.labels.job_name=$JOB AND textPayload:*"
+#     (textPayload:* deja solo las líneas con texto: omite los registros de auditoría)
 #   - Opciones:   --freshness=15m --limit=10 --format="value(timestamp,textPayload)"
 #   Pista: gcloud logging read "<filtro>" <opciones>   (y su Comprobar-Paso)
 throw "Completa el TODO [5]"

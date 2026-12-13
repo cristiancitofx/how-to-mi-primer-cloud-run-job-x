@@ -26,5 +26,5 @@ gcloud run jobs executions list --job="$JOB" --region="$REGION" --limit=5
 
 echo; echo "== 6. Los logs (Cloud Logging tarda unos segundos en recibirlos)"
 sleep 20
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB" \
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB AND textPayload:*" \
     --freshness=15m --limit=10 --format="value(timestamp,textPayload)"

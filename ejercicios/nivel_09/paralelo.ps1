@@ -33,6 +33,6 @@ throw "Completa el TODO [5]"
 
 Write-Host "`n== 4. Los logs de las tres tareas, en orden"
 Start-Sleep -Seconds 20
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_PARALELO" `
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_PARALELO AND textPayload:*" `
     --freshness=15m --limit=20 --order=asc --format="value(textPayload)"
 Comprobar-Paso "gcloud logging read"

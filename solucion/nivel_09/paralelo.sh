@@ -19,5 +19,5 @@ gcloud run jobs execute "$JOB_PARALELO" --region="$REGION" --wait
 
 echo; echo "== 4. Los logs de las tres tareas, en orden"
 sleep 20
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_PARALELO" \
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_PARALELO AND textPayload:*" \
     --freshness=15m --limit=20 --order=asc --format="value(textPayload)"

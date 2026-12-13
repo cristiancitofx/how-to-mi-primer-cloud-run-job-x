@@ -35,6 +35,6 @@ Comprobar-Paso "gcloud run jobs executions list"
 
 Write-Host "`n== 6. Los logs (Cloud Logging tarda unos segundos en recibirlos)"
 Start-Sleep -Seconds 20
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB" `
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB AND textPayload:*" `
     --freshness=15m --limit=10 --format="value(timestamp,textPayload)"
 Comprobar-Paso "gcloud logging read"

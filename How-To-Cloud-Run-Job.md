@@ -1410,7 +1410,7 @@ Comprobar-Paso "gcloud run jobs executions list"
 
 Write-Host "`n== 6. Los logs (Cloud Logging tarda unos segundos en recibirlos)"
 Start-Sleep -Seconds 20
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB" `
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB AND textPayload:*" `
     --freshness=15m --limit=10 --format="value(timestamp,textPayload)"
 Comprobar-Paso "gcloud logging read"
 ```
@@ -1437,7 +1437,7 @@ Puntos clave:
 | `update --env-vars-file=variables.yaml` | Igual, desde un archivo YAML. Las variables que no están en el archivo **se borran** |
 | `execute --update-env-vars="NOMBRE=..."` | Cambia una variable **solo para esa ejecución**; el job no cambia |
 
-- **Los logs están en Cloud Logging**, no en el contenedor (que ya no existe). El filtro `resource.type=cloud_run_job AND resource.labels.job_name=...` selecciona los del job. Tardan unos segundos en llegar: por eso la pausa de 20 segundos.
+- **Los logs están en Cloud Logging**, no en el contenedor (que ya no existe). El filtro `resource.type=cloud_run_job AND resource.labels.job_name=...` selecciona los del job, y `textPayload:*` deja solo los que tienen texto: sin él aparecen además líneas vacías, que son registros de auditoría de Google (`system_event`), y con `--limit=10` pueden desplazar a los saludos. Tardan unos segundos en llegar: por eso la pausa de 20 segundos.
 
 Ejecutar:
 
@@ -1445,7 +1445,68 @@ Ejecutar:
 powershell -ExecutionPolicy Bypass -File solucion/nivel_07/crear_job.ps1
 ```
 
-⏳ *Salida real pendiente.* Se espera ver, en los logs, `Hola Cloud Run al Mundo Docker...`, `Hola Alumnos del curso al Mundo Docker...` y `Hola Ejecucion puntual al Mundo Docker...`.
+Resultado real (primera ejecución; `[...]` marca líneas omitidas, y las filas de puntos de *Starting execution*, que son cientos de caracteres, están acortadas):
+
+```text
+== 1. Crear (o actualizar) el job hola-mundo-job
+Deploying container to Cloud Run job [hola-mundo-job] in project [how-to-mi-primer-cloud-run-job] region [us-central1]
+Creating job...
+Done.
+Job [hola-mundo-job] has successfully been deployed.
+
+To execute this job, use:
+gcloud run jobs execute hola-mundo-job
+
+== 2. Ejecutarlo y esperar a que termine
+Creating execution...
+Provisioning resources..................done
+Starting execution.................................[...]...done
+Running execution.............................................done
+Done.
+Execution [hola-mundo-job-4xhbr] has successfully completed.
+
+View details about this execution by running:
+gcloud run jobs executions describe hola-mundo-job-4xhbr
+
+Or visit https://console.cloud.google.com/run/jobs/executions/details/us-central1/hola-mundo-job-4xhbr?project=123456789012
+
+== 3. Cambiar las variables del job con variables.yaml, y ejecutarlo
+Updating Cloud Run job [hola-mundo-job] in project [how-to-mi-primer-cloud-run-job] region [us-central1]
+Updating job...
+Done.
+Job [hola-mundo-job] has successfully been updated.
+[...]
+Execution [hola-mundo-job-9pt5h] has successfully completed.
+[...]
+
+== 4. Una ejecución con otro valor, sin cambiar el job
+Creating execution...
+[...]
+Execution [hola-mundo-job-ps6q8] has successfully completed.
+[...]
+
+== 5. Las ejecuciones del job
+   JOB             EXECUTION             REGION       RUNNING  COMPLETE  CREATED                  RUN BY
+✔  hola-mundo-job  hola-mundo-job-ps6q8  us-central1  0        1 / 1     2026-12-13 22:14:32 UTC  tu-correo@gmail.com
+✔  hola-mundo-job  hola-mundo-job-9pt5h  us-central1  0        1 / 1     2026-12-13 22:13:09 UTC  tu-correo@gmail.com
+✔  hola-mundo-job  hola-mundo-job-4xhbr  us-central1  0        1 / 1     2026-12-13 22:12:04 UTC  tu-correo@gmail.com
+
+== 6. Los logs (Cloud Logging tarda unos segundos en recibirlos)
+2026-12-13T22:15:51.702706Z	Container called exit(0).
+2026-12-13T22:15:51.636533Z	Hola Ejecucion puntual al Mundo Docker con Variables de Entorno
+2026-12-13T22:14:22.171522Z	Container called exit(0).
+2026-12-13T22:14:22.139469Z	Hola Alumnos del curso al Mundo Docker con Variables de Entorno
+2026-12-13T22:12:55.080129Z	Container called exit(0).
+2026-12-13T22:12:55.037269Z	Hola Cloud Run al Mundo Docker con Variables de Entorno
+```
+
+Cómo leerlo:
+
+- **Cada ejecución tardó entre uno y dos minutos**, casi todo en *Starting execution*: Cloud Run prepara una máquina y descarga la imagen. El programa en sí corre en menos de un segundo. Por eso los jobs convienen para tareas que se lanzan de vez en cuando, no para responder al instante (eso es un *servicio*, *Concepto 7*).
+- **Las tres variables funcionaron:** `Cloud Run` (de `--set-env-vars`), `Alumnos del curso` (de `variables.yaml`) y `Ejecucion puntual` (de `--update-env-vars`, solo en esa ejecución).
+- **`Container called exit(0).`** es la línea que escribe Cloud Run al terminar el contenedor: el código de salida 0 del *Concepto 4*. Por eso la columna `COMPLETE` dice `1 / 1`.
+- **Los logs salen del más nuevo al más antiguo.**
+- La imagen subida en el nivel 6 incluye un índice y una *attestation* (las tres filas del listado), y Cloud Run la ejecuta sin problemas.
 
 **En la consola web:** *Cloud Run → Jobs → hola-mundo-job* muestra las ejecuciones, sus tareas y sus logs. Lo que hace el script se puede hacer también desde allí.
 
@@ -1572,7 +1633,7 @@ Comprobar-Paso "gcloud run jobs executions list"
 
 Write-Host "`n== 6. Los logs: ERROR para lo que el programa escribió en stderr"
 Start-Sleep -Seconds 20
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_REINTENTOS" `
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_REINTENTOS AND textPayload:*" `
     --freshness=15m --limit=12 --format="value(timestamp,severity,textPayload)"
 Comprobar-Paso "gcloud logging read"
 ```
@@ -1702,7 +1763,7 @@ Comprobar-Paso "gcloud run jobs execute"
 
 Write-Host "`n== 4. Los logs de las tres tareas, en orden"
 Start-Sleep -Seconds 20
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_PARALELO" `
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_PARALELO AND textPayload:*" `
     --freshness=15m --limit=20 --order=asc --format="value(textPayload)"
 Comprobar-Paso "gcloud logging read"
 ```
@@ -1836,7 +1897,7 @@ Write-Host "`n== 6. Ejecutarlo y ver sus logs (la clave aparece enmascarada)"
 gcloud run jobs execute $JOB_SECRETO --region=$REGION --wait
 Comprobar-Paso "gcloud run jobs execute"
 Start-Sleep -Seconds 20
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_SECRETO" `
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_SECRETO AND textPayload:*" `
     --freshness=15m --limit=5 --format="value(timestamp,textPayload)"
 Comprobar-Paso "gcloud logging read"
 ```

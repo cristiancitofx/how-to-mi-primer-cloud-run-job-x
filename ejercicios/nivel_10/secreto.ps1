@@ -62,6 +62,6 @@ Write-Host "`n== 6. Ejecutarlo y ver sus logs (la clave aparece enmascarada)"
 gcloud run jobs execute $JOB_SECRETO --region=$REGION --wait
 Comprobar-Paso "gcloud run jobs execute"
 Start-Sleep -Seconds 20
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_SECRETO" `
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_SECRETO AND textPayload:*" `
     --freshness=15m --limit=5 --format="value(timestamp,textPayload)"
 Comprobar-Paso "gcloud logging read"
