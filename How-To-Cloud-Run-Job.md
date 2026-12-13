@@ -1889,7 +1889,7 @@ Container called exit(0).
 Cómo leerlo:
 
 - **Cada factura aparece una sola vez**, y entre las tres tareas están las diez: la 1 procesó cuatro (`001, 004, 007, 010`) y las otras dos, tres cada una.
-- **Las tareas corrieron a la vez:** la tarea 3 terminó antes que la 1, aunque `--order=asc` ordena por hora. Con `--parallelism=1` aparecerían en orden, y la ejecución tardaría unas tres veces más.
+- **Las tareas corrieron a la vez:** la tarea 3 terminó antes que la 1, aunque `--order=asc` ordena por hora. Con `--parallelism=1` correrían una detrás de otra, y cada una sumaría su propio arranque al tiempo total.
 - **La ejecución entera tardó unos dos minutos**, casi lo mismo que una sola tarea del nivel 7: el paralelismo divide el trabajo sin sumar los tiempos de arranque.
 - `gcloud run jobs executions list --job=paralelo-job` muestra `COMPLETE 3 / 3`: las tres tareas terminaron bien.
 
@@ -2026,7 +2026,51 @@ Puntos clave:
 - **`--set-secrets="CLAVE_API=clave-api:latest"`**: para el programa es una variable de entorno más; no necesita librerías de Google.
 - **Nunca se escribe el secreto en los logs:** los puede leer cualquiera con acceso al proyecto. Por eso `enmascarar`.
 
-⏳ *Salida real de Google Cloud pendiente.*
+Resultado real (primera ejecución, sin la variable `CLAVE_API_CURSO`: el script genera una clave al azar; `[...]` marca líneas omitidas):
+
+```text
+== 1. Construir y subir la imagen secreto:v1
+sha256:ee74d97f6e02e9cdfcfc6c54929cdef621d61d0af72a6f6c3078360b0aca3671
+us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/secreto:v1
+
+== 2. Activar la API de Secret Manager
+Operation "operations/acat.p2-123456789012-1c28d60c-2a51-4c28-9e3b-5ee406bcc512" finished successfully.
+
+== 3. Crear el secreto clave-api con su primer valor (si no existe)
+Created secret [clave-api].
+Created version [1] of the secret [clave-api].
+
+== 4. Permiso para que la cuenta del job lea el secreto (y nada más)
+Updated IAM policy for secret [clave-api].
+bindings:
+- members:
+  - serviceAccount:job-curso@how-to-mi-primer-cloud-run-job.iam.gserviceaccount.com
+  role: roles/secretmanager.secretAccessor
+etag: BwZii53gsrw=
+version: 1
+
+== 5. Crear el job: el secreto llega como la variable CLAVE_API
+Deploying container to Cloud Run job [secreto-job] in project [how-to-mi-primer-cloud-run-job] region [us-central1]
+Creating job...
+Done.
+Job [secreto-job] has successfully been deployed.
+[...]
+
+== 6. Ejecutarlo y ver sus logs (la clave aparece enmascarada)
+Creating execution...
+[...]
+Execution [secreto-job-hbdsv] has successfully completed.
+[...]
+2026-12-13T22:41:13.954728Z	Container called exit(0).
+2026-12-13T22:41:13.908894Z	Clave recibida: cu******************** (22 caracteres)
+```
+
+Cómo leerlo:
+
+- **El paso 4 muestra la política del secreto:** un solo miembro, `job-curso`, con un solo rol, `secretAccessor`. Es todo lo que puede hacer esa cuenta en el proyecto.
+- **La clave llegó al programa** como la variable `CLAVE_API`, y en los logs solo se ven sus dos primeras letras.
+- **22 caracteres** es justo `curso-` (6) más 16 al azar: el archivo temporal no añadió un salto de línea (si lo hubiera hecho, serían 23 y la clave no coincidiría con la verdadera).
+- Si ejecutas el script otra vez, el paso 3 no escribe nada (el secreto ya existe) y la clave sigue siendo la misma.
 
 ### Lecciones del nivel 10
 
