@@ -1,0 +1,5 @@
+# Variables de entorno del job, para:
+#   gcloud run jobs update <job> --env-vars-file variables.yaml
+# Sustituye TODAS las variables del job: las que no estén aquí se borran.
+# Formato YAML: una variable por línea,  NOMBRE: valor
+NOMBRE: Alumnos del curso

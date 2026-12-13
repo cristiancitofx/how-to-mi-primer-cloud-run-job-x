@@ -94,16 +94,16 @@ Para ejecutar solo los rápidos: `pytest -m "not docker and not gcp"`.
 | 2 | `nivel_02/` | El primer Dockerfile: imagen base, capas, caché y `ENTRYPOINT` | 6 |
 | 3 | `nivel_03/` | Variables de entorno: `os.getenv`, `ENV`, `-e` y `--env-file` | 3 |
 | 4 | `nivel_04/` | Administrar contenedores e imágenes con un script de PowerShell | 5 |
-| 5 | `nivel_05/` | Preparar Google Cloud: proyecto, región y APIs | 🚧 |
-| 6 | `nivel_06/` | Artifact Registry: subir la imagen | 🚧 |
-| 7 | `nivel_07/` | Cloud Run Job: crear, ejecutar, variables y logs | 🚧 |
-| 8 | `nivel_08/` | Reintentos y códigos de salida | 🚧 |
-| 9 | `nivel_09/` | Tareas en paralelo | 🚧 |
-| 10 | `nivel_10/` | Secretos con Secret Manager y una cuenta de servicio propia | 🚧 |
-| 11 | `nivel_11/` | Ejecución programada con Cloud Scheduler | 🚧 |
-| 12 | `nivel_12/` | Limpieza: borrar lo creado en Google Cloud | 🚧 |
+| 5 | `nivel_05/` | Preparar Google Cloud: facturación, región, APIs y cuenta de servicio | 4 |
+| 6 | `nivel_06/` | Artifact Registry: subir la imagen | 4 |
+| 7 | `nivel_07/` | **Cloud Run Job**: crear, ejecutar, variables y logs | 5 |
+| 8 | `nivel_08/` | Reintentos y códigos de salida | 5 |
+| 9 | `nivel_09/` | Tareas en paralelo | 5 |
+| 10 | `nivel_10/` | Secretos con Secret Manager: permiso de lectura solo para el job | 6 |
+| 11 | `nivel_11/` | Ejecución programada con Cloud Scheduler | 5 |
+| 12 | `nivel_12/` | Limpieza: borrar lo creado en Google Cloud | 4 |
 
-🚧 = en construcción.
+Los niveles 5 a 12 usan una configuración común, `config.ps1`: el proyecto (el activo en `gcloud`), la región y los nombres de los recursos.
 
 ## Requisitos
 

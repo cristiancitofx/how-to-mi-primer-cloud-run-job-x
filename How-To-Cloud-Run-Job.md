@@ -245,9 +245,15 @@ Cada nivel tiene una carpeta, con el mismo contenido en `solucion/` (resuelto) y
 | `nivel_02/Dockerfile` | 2 | **La primera imagen**: la receta para empaquetar `app.py` | Parte 3 |
 | `nivel_03/app.py`, `Dockerfile`, `.env.ejemplo` | 3 | El saludo cambia con la variable de entorno `NOMBRE` | Parte 3 |
 | `nivel_04/administrar.ps1` | 4 | Ciclo de vida de un contenedor: ejecutar, ver, leer logs, eliminar | Parte 3 |
-| `nivel_05` a `nivel_07` | 5 a 7 | Google Cloud: proyecto, Artifact Registry y Cloud Run Job | Parte 4 |
-| `nivel_08` a `nivel_11` | 8 a 11 | Reintentos, tareas en paralelo, secretos y ejecución programada | Parte 5 |
-| `nivel_12` | 12 | Limpieza de Google Cloud | Parte 6 |
+| `config.ps1` | 5 a 12 | Configuración común de Google Cloud: proyecto, región, nombres y funciones de ayuda | Parte 4 |
+| `nivel_05/preparar_gcp.ps1` | 5 | Facturación, región, APIs y cuenta de servicio de los jobs | Parte 4 |
+| `nivel_06/subir_imagen.ps1` | 6 | Repositorio de Artifact Registry e imagen `linux/amd64` | Parte 4 |
+| `nivel_07/crear_job.ps1`, `variables.yaml` | 7 | **El Cloud Run Job**: crear, ejecutar, variables y logs | Parte 4 |
+| `nivel_08/app.py`, `reintentos.ps1` | 8 | Reintentos y códigos de salida | Parte 5 |
+| `nivel_09/app.py`, `paralelo.ps1` | 9 | Tareas en paralelo | Parte 5 |
+| `nivel_10/app.py`, `secreto.ps1` | 10 | Secretos con Secret Manager | Parte 5 |
+| `nivel_11/programar.ps1` | 11 | Ejecución programada con Cloud Scheduler | Parte 5 |
+| `nivel_12/limpiar.ps1` | 12 | Borrar lo creado en Google Cloud | Parte 6 |
 | `requirements.txt` y `.dockerignore` de cada nivel | – | Dependencias de la imagen y archivos que no se envían a Docker | Nivel 2 |
 | `*.sh` (solo en `solucion/`) | 4 a 12 | Los mismos scripts para Linux y macOS (bash) | – |
 | `pytest.ini` | – | Configuración de pytest (carpeta `tests/` y marcas `docker` y `gcp`) | – |
@@ -447,6 +453,76 @@ python ejercicios/nivel_00/verificar_entorno.py
 ```
 
 Los tests **simulan** Docker (sustituyen `shutil.which` y `subprocess.run` por versiones falsas), así que pasan aunque Docker esté cerrado: comprueban la lógica, no tu instalación. Para eso está el programa.
+
+## Paso 6 – Instalar Google Cloud CLI e iniciar sesión
+
+Solo se necesita para la Parte 4 en adelante.
+
+1. Instalar la CLI. En Windows: `winget install --id Google.CloudSDK -e` (o el instalador de [cloud.google.com/sdk](https://cloud.google.com/sdk/docs/install)). Después, **abrir una terminal nueva** para que tome el `PATH` actualizado.
+2. Iniciar sesión y elegir el proyecto:
+
+```bash
+gcloud init
+```
+
+`gcloud init` abre el navegador para iniciar sesión con tu cuenta de Google y después pregunta qué proyecto usar (o permite crear uno). Al final, intenta fijar una zona por defecto de **Compute Engine** (máquinas virtuales). En un proyecto nuevo esa API no está activa, y aparece un error como este (resultado real):
+
+```text
+Your current project has been set to: [how-to-mi-primer-cloud-run-job].
+
+ERROR: (gcloud.compute.project-info.describe) [...] does not have permission to access projects instance
+[how-to-mi-primer-cloud-run-job] (or it may not exist): Compute Engine API has not been used in project
+how-to-mi-primer-cloud-run-job before or it is disabled. [...]
+Not setting default zone/region (this feature makes it easier to use
+[gcloud compute] by setting an appropriate default value for the
+--zone and --region flag).
+```
+
+**No es un problema:** la sesión y el proyecto quedaron configurados, y el curso no usa Compute Engine. Se comprueba con:
+
+```bash
+gcloud config list
+```
+
+```text
+[core]
+account = tu-correo@gmail.com
+project = how-to-mi-primer-cloud-run-job
+```
+
+Si hay que cambiar de proyecto más adelante: `gcloud config set project <ID_DEL_PROYECTO>`. Los scripts del curso usan siempre el proyecto activo de `gcloud`.
+
+## Paso 7 – Activar la facturación del proyecto
+
+Cloud Run y Artifact Registry solo se pueden activar en un proyecto con una **cuenta de facturación abierta** vinculada, aunque el uso quede en la capa gratuita (ver *Concepto 9*).
+
+Comprobarlo:
+
+```bash
+gcloud billing projects describe how-to-mi-primer-cloud-run-job --format="value(billingEnabled)"
+gcloud billing accounts list
+```
+
+Resultado real de un proyecto sin facturación, cuya única cuenta de facturación estaba cerrada (`OPEN = False`; el ID de la cuenta está cambiado):
+
+```text
+False
+ACCOUNT_ID            NAME                      OPEN   MASTER_ACCOUNT_ID
+012345-6789AB-CDEF01  Mi cuenta de facturación  False
+```
+
+Para resolverlo, en la consola: [console.cloud.google.com/billing](https://console.cloud.google.com/billing):
+
+1. Reactivar la cuenta cerrada o crear una nueva (pide un medio de pago).
+2. Vincularla al proyecto: *Facturación → Administrar proyectos de facturación*, o desde la terminal, con la cuenta ya abierta:
+
+```bash
+gcloud billing projects link <ID_DEL_PROYECTO> --billing-account=<ID_DE_LA_CUENTA>
+```
+
+3. Crear una **alerta de presupuesto** baja (por ejemplo, USD 5) en *Facturación → Presupuestos y alertas*: avisa por correo si el gasto pasa de esa cifra.
+
+El script del nivel 5 comprueba la facturación antes de hacer nada y se detiene con un mensaje claro si no está activa.
 
 ---
 
@@ -986,15 +1062,940 @@ Los tests sin marca buscan cada comando en el script (sin contar los comentarios
 
 # Parte 4 – Google Cloud
 
-> 🚧 **En construcción (etapa 3 del curso).** Niveles 5 (preparar el proyecto), 6 (Artifact Registry) y 7 (Cloud Run Job).
+Los niveles 5 a 12 son scripts de PowerShell que llaman a `gcloud` y a `docker`. Todos empiezan cargando la configuración común, `config.ps1` (en la carpeta `solucion/` y en `ejercicios/`):
+
+```powershell
+$env:CLOUDSDK_CORE_DISABLE_PROMPTS = "1"
+
+$PROYECTO    = (gcloud config get-value project 2>$null)
+$REGION      = "us-central1"                    # o southamerica-west1 (Santiago)
+$REPOSITORIO = "curso-cloud-run"                # repositorio de Artifact Registry
+$REGISTRO    = "$REGION-docker.pkg.dev/$PROYECTO/$REPOSITORIO"
+$VERSION     = "v1"                             # etiqueta de las imágenes
+
+# El job del nivel 7 (lo usan también los niveles 11 y 12)
+$JOB = "hola-mundo-job"
+
+# Cuenta de servicio con la que se ejecutan los jobs (se crea en el nivel 5)
+$CUENTA_JOB = "job-curso@$PROYECTO.iam.gserviceaccount.com"
+
+# Detiene el script si el último comando (docker, gcloud...) terminó con error
+function Comprobar-Paso($descripcion) {
+    if ($LASTEXITCODE -ne 0) { throw "Falló: $descripcion (código de salida $LASTEXITCODE)" }
+}
+
+# True si el comando termina bien. Sirve para preguntar si un recurso ya existe:
+#   if (-not (Existe-Recurso { gcloud run jobs describe $JOB --region $REGION })) { ...crearlo... }
+# Así un script se puede ejecutar varias veces sin fallar porque algo "ya existe".
+function Existe-Recurso([scriptblock]$comando) {
+    & $comando *> $null
+    return ($LASTEXITCODE -eq 0)
+}
+
+# Construye la imagen de una carpeta para linux/amd64 y la sube a Artifact Registry
+# (lo que hace el nivel 6, en una función). Devuelve el nombre completo de la imagen.
+#   $IMAGEN = Publicar-Imagen "reintentos" $PSScriptRoot
+function Publicar-Imagen($nombre, $carpeta) {
+    $imagen = "$REGISTRO/${nombre}:$VERSION"
+    docker build -q --platform linux/amd64 -t $imagen $carpeta | Out-Host
+    Comprobar-Paso "docker build $nombre"
+    docker push -q $imagen | Out-Host
+    Comprobar-Paso "docker push $nombre"
+    return $imagen
+}
+
+if (-not $PROYECTO) {
+    throw "gcloud no tiene proyecto: ejecuta  gcloud config set project <ID_DEL_PROYECTO>"
+}
+```
+
+Puntos clave:
+
+- **El proyecto sale de `gcloud`** (`gcloud config get-value project`), no está escrito en el archivo: así el curso funciona igual en cualquier proyecto.
+- **`CLOUDSDK_CORE_DISABLE_PROMPTS=1`**: `gcloud` a veces pregunta (*"¿activar la API? (y/N)"*). Un script no puede contestar y se quedaría esperando, así que se desactivan las preguntas. Es como añadir `--quiet` a cada comando: **lo que se borra, se borra sin confirmar**.
+- **`Existe-Recurso`**: ejecuta un comando en silencio y responde si terminó bien. Se usa para preguntar si algo ya existe antes de crearlo, y así cada script se puede **ejecutar varias veces** sin fallar con *"already exists"*.
+- **`Publicar-Imagen`**: lo que enseña el nivel 6 (construir para `linux/amd64` y subir), en una función. La usan los niveles 8 a 10.
+- La versión bash (`solucion/config.sh`) hace lo mismo para los scripts `.sh`.
+
+> ⏳ **Salidas reales pendientes.** Los resultados de los niveles 5 a 12 se completarán al ejecutar los scripts en un proyecto con la facturación activa. Los comandos y opciones de esta parte están comprobados con la ayuda de `gcloud` 595 (`gcloud <comando> --help`), y los programas de los niveles 8 a 10, con Docker.
+
+## Nivel 5 – Preparar Google Cloud
+
+**Idea:** dejar el proyecto listo para el resto del curso, en un script que se puede repetir: comprobar la facturación, fijar la región de Cloud Run, activar las APIs y crear la **cuenta de servicio** con la que se ejecutarán los jobs (*Concepto 8*).
+
+Archivo `solucion/nivel_05/preparar_gcp.ps1`:
+
+```powershell
+. "$PSScriptRoot/../config.ps1"
+
+Write-Host "`n== Proyecto: $PROYECTO   Región: $REGION"
+
+Write-Host "`n== 1. ¿Tiene el proyecto la facturación activa?"
+$facturacion = gcloud billing projects describe $PROYECTO --format="value(billingEnabled)"
+Comprobar-Paso "gcloud billing projects describe"
+if ($facturacion -ne "True") {
+    throw "El proyecto $PROYECTO no tiene facturación activa: vincúlalo a una cuenta de facturación (Paso 7 de la guía)"
+}
+Write-Host "Facturación activa"
+
+Write-Host "`n== 2. Región por defecto de Cloud Run"
+gcloud config set run/region $REGION
+Comprobar-Paso "gcloud config set run/region"
+
+Write-Host "`n== 3. Activar las APIs del curso (la primera vez tarda hasta un minuto)"
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com iam.googleapis.com
+Comprobar-Paso "gcloud services enable"
+
+Write-Host "`n== 4. Cuenta de servicio con la que se ejecutarán los jobs"
+if (-not (Existe-Recurso { gcloud iam service-accounts describe $CUENTA_JOB })) {
+    gcloud iam service-accounts create job-curso --display-name="Jobs del curso Cloud Run"
+    Comprobar-Paso "gcloud iam service-accounts create"
+}
+gcloud iam service-accounts describe $CUENTA_JOB --format="value(email)"
+Comprobar-Paso "gcloud iam service-accounts describe"
+
+Write-Host "`n== 5. APIs activas"
+gcloud services list --enabled --format="value(config.name)" `
+    --filter="config.name=(run.googleapis.com artifactregistry.googleapis.com iam.googleapis.com)"
+Comprobar-Paso "gcloud services list"
+```
+
+Puntos clave:
+
+- **Primero la facturación.** Sin ella, `gcloud services enable` falla con un error poco claro; el script lo detecta antes y lo explica.
+- **`gcloud config set run/region`**: los comandos `gcloud run` usan esa región si no se indica `--region`. Aun así, los scripts la indican siempre, para que se lean sin depender de la configuración.
+- **Tres APIs:** `run` (Cloud Run), `artifactregistry` (las imágenes) e `iam` (las cuentas de servicio). Los niveles 10 y 11 activan las suyas.
+- **Una cuenta de servicio propia, `job-curso`, sin permisos.** Para escribir logs no necesita ninguno; en el nivel 10 recibe solo el permiso para leer **un** secreto. Si no se indica, Cloud Run usa la cuenta por defecto de Compute Engine, que suele tener permisos de editor sobre todo el proyecto.
+- **El filtro `config.name=(a b c)`** compara de forma exacta. Con `:` en lugar de `=` la comparación es parcial: `storage.googleapis.com` también encontraría `bigquerystorage.googleapis.com` (comprobado).
+
+Ejecutar:
+
+```bash
+powershell -ExecutionPolicy Bypass -File solucion/nivel_05/preparar_gcp.ps1
+```
+
+Resultado real **sin facturación**: el script se detiene en el paso 1, sin tocar nada.
+
+```text
+== Proyecto: how-to-mi-primer-cloud-run-job   Región: us-central1
+
+== 1. ¿Tiene el proyecto la facturación activa?
+El proyecto how-to-mi-primer-cloud-run-job no tiene facturación activa: vincúlalo a una cuenta de facturación (Paso 7 de la guía)
+```
+
+Con la facturación activa: ⏳ *salida real pendiente*.
+
+### Lecciones del nivel 5
+
+- **Un script que se puede repetir** es mejor que una lista de comandos sueltos: si algo falla a medias, se corrige y se vuelve a ejecutar.
+- **Comprobar las condiciones antes de actuar** (la facturación) da mensajes de error que se entienden.
+- **Mínimo privilegio desde el principio:** cada job con una cuenta propia, con solo los permisos que necesita.
+
+### Ejercicio del nivel 5
+
+Archivo: `ejercicios/nivel_05/preparar_gcp.ps1`. Antes: Pasos 6 y 7 (sesión, proyecto y facturación).
+
+| TODO | Qué completar |
+| --- | --- |
+| **[1]** | Guardar en `$facturacion` el resultado de `gcloud billing projects describe` y detener el script si no es `True` |
+| **[2]** | `gcloud config set run/region $REGION` |
+| **[3]** | `gcloud services enable` con las tres APIs |
+| **[4]** | Crear la cuenta `job-curso` solo si no existe (`Existe-Recurso`) |
+
+```bash
+pytest tests/test_nivel_05.py -v
+powershell -ExecutionPolicy Bypass -File ejercicios/nivel_05/preparar_gcp.ps1
+pytest tests/test_nivel_05.py -v -m gcp      # después de ejecutarlo: comprueba el proyecto
+```
+
+## Nivel 6 – Subir la imagen a Artifact Registry
+
+**Idea:** Cloud Run no puede leer las imágenes de tu equipo: hay que subirlas a un **repositorio** de Artifact Registry (*Concepto 6*). La carpeta `nivel_06/` trae el programa y el Dockerfile del nivel 3.
+
+Archivo `solucion/nivel_06/subir_imagen.ps1`:
+
+```powershell
+. "$PSScriptRoot/../config.ps1"
+
+# Nombre completo de la imagen: región-docker.pkg.dev/proyecto/repositorio/imagen:etiqueta
+$IMAGEN = "$REGISTRO/hola-mundo:$VERSION"
+
+Write-Host "`n== 1. Repositorio $REPOSITORIO en Artifact Registry"
+if (-not (Existe-Recurso { gcloud artifacts repositories describe $REPOSITORIO --location=$REGION })) {
+    gcloud artifacts repositories create $REPOSITORIO --repository-format=docker `
+        --location=$REGION --description="Imagenes del curso Cloud Run Job"
+    Comprobar-Paso "gcloud artifacts repositories create"
+}
+gcloud artifacts repositories describe $REPOSITORIO --location=$REGION --format="value(name)"
+Comprobar-Paso "gcloud artifacts repositories describe"
+
+Write-Host "`n== 2. Docker usa las credenciales de gcloud para $REGION-docker.pkg.dev"
+gcloud auth configure-docker "$REGION-docker.pkg.dev"
+Comprobar-Paso "gcloud auth configure-docker"
+
+Write-Host "`n== 3. Construir la imagen para linux/amd64 (la arquitectura de Cloud Run)"
+docker build --platform linux/amd64 -t $IMAGEN $PSScriptRoot
+Comprobar-Paso "docker build"
+
+Write-Host "`n== 4. Subir la imagen"
+docker push $IMAGEN
+Comprobar-Paso "docker push"
+
+Write-Host "`n== 5. Imágenes del repositorio"
+gcloud artifacts docker images list "$REGISTRO/hola-mundo" --include-tags
+Comprobar-Paso "gcloud artifacts docker images list"
+```
+
+Puntos clave:
+
+- **El nombre de la imagen dice adónde va:** `us-central1-docker.pkg.dev/<proyecto>/curso-cloud-run/hola-mundo:v1`. `docker push` la sube al servidor que aparece al principio del nombre.
+- **`gcloud auth configure-docker`** registra a `gcloud` como *ayudante de credenciales* de Docker para ese servidor (en `~/.docker/config.json`). Sin esto, `docker push` responde `unauthenticated` o `denied`.
+- **`--platform linux/amd64`**: Cloud Run ejecuta las imágenes en procesadores x86-64. Un equipo con procesador ARM (Mac con chip Apple, o un Windows ARM como el que se usó para escribir este curso) construye por defecto imágenes `arm64`, que Cloud Run no puede ejecutar. Docker Desktop construye la versión `amd64` emulando el procesador (resultado real en un equipo ARM64):
+
+```text
+> docker build --platform linux/amd64 -t prueba-amd64:v1 solucion/nivel_06
+> docker image inspect prueba-amd64:v1 --format '{{.Os}}/{{.Architecture}}'
+linux/amd64
+> docker run --rm --platform linux/amd64 --entrypoint uname prueba-amd64:v1 -m
+x86_64
+```
+
+Ejecutar (con Docker Desktop abierto):
+
+```bash
+powershell -ExecutionPolicy Bypass -File solucion/nivel_06/subir_imagen.ps1
+```
+
+⏳ *Salida real pendiente.*
+
+### Lecciones del nivel 6
+
+- **Una imagen tiene arquitectura.** "Funciona en mi equipo" no garantiza que funcione en Cloud Run si el procesador es distinto.
+- **Las etiquetas identifican versiones.** Subir otra vez `v1` la reemplaza; para conservar la anterior se usa otra etiqueta (`v2`).
+- **El repositorio es privado:** solo las cuentas con permiso pueden descargar sus imágenes. Cloud Run las descarga con su propio *agente de servicio*, que ya tiene permiso dentro del mismo proyecto.
+
+### Ejercicio del nivel 6
+
+Archivo: `ejercicios/nivel_06/subir_imagen.ps1`. Antes: el nivel 5.
+
+| TODO | Qué completar |
+| --- | --- |
+| **[1]** | Crear el repositorio `$REPOSITORIO` (formato `docker`, en `$REGION`) solo si no existe |
+| **[2]** | `gcloud auth configure-docker "$REGION-docker.pkg.dev"` |
+| **[3]** | `docker build --platform linux/amd64 -t $IMAGEN $PSScriptRoot` |
+| **[4]** | `docker push $IMAGEN` |
+
+```bash
+pytest tests/test_nivel_06.py -v
+powershell -ExecutionPolicy Bypass -File ejercicios/nivel_06/subir_imagen.ps1
+```
+
+## Nivel 7 – Crear y ejecutar el Cloud Run Job
+
+**Idea:** el job es la **definición** (qué imagen, con qué variables, con qué cuenta); cada **ejecución** lo pone en marcha (*Concepto 7*). Se crea, se ejecuta, se le cambian las variables y se leen sus logs.
+
+Archivo `solucion/nivel_07/crear_job.ps1`:
+
+```powershell
+. "$PSScriptRoot/../config.ps1"
+
+$IMAGEN = "$REGISTRO/hola-mundo:$VERSION"
+
+Write-Host "`n== 1. Crear (o actualizar) el job $JOB"
+gcloud run jobs deploy $JOB --image=$IMAGEN --region=$REGION `
+    --service-account=$CUENTA_JOB --set-env-vars="NOMBRE=Cloud Run"
+Comprobar-Paso "gcloud run jobs deploy"
+
+Write-Host "`n== 2. Ejecutarlo y esperar a que termine"
+gcloud run jobs execute $JOB --region=$REGION --wait
+Comprobar-Paso "gcloud run jobs execute"
+
+Write-Host "`n== 3. Cambiar las variables del job con variables.yaml, y ejecutarlo"
+gcloud run jobs update $JOB --region=$REGION --env-vars-file="$PSScriptRoot/variables.yaml"
+Comprobar-Paso "gcloud run jobs update"
+gcloud run jobs execute $JOB --region=$REGION --wait
+Comprobar-Paso "gcloud run jobs execute"
+
+Write-Host "`n== 4. Una ejecución con otro valor, sin cambiar el job"
+gcloud run jobs execute $JOB --region=$REGION --update-env-vars="NOMBRE=Ejecucion puntual" --wait
+Comprobar-Paso "gcloud run jobs execute --update-env-vars"
+
+Write-Host "`n== 5. Las ejecuciones del job"
+gcloud run jobs executions list --job=$JOB --region=$REGION --limit=5
+Comprobar-Paso "gcloud run jobs executions list"
+
+Write-Host "`n== 6. Los logs (Cloud Logging tarda unos segundos en recibirlos)"
+Start-Sleep -Seconds 20
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB" `
+    --freshness=15m --limit=10 --format="value(timestamp,textPayload)"
+Comprobar-Paso "gcloud logging read"
+```
+
+Y `solucion/nivel_07/variables.yaml`:
+
+```yaml
+# Variables de entorno del job, para:
+#   gcloud run jobs update <job> --env-vars-file variables.yaml
+# Sustituye TODAS las variables del job: las que no estén aquí se borran.
+# Formato YAML: una variable por línea,  NOMBRE: valor
+NOMBRE: Alumnos del curso
+```
+
+Puntos clave:
+
+- **`deploy` crea o actualiza** el job: el script se puede repetir. (`gcloud run jobs create` falla si el job ya existe.)
+- **`--wait`**: sin esta opción, `execute` vuelve en cuanto la ejecución **empieza**, y su código de salida no dice si el programa terminó bien. Con `--wait`, `gcloud` termina con error si la ejecución falla.
+- **Tres formas de dar variables:**
+
+| Opción | Efecto |
+| --- | --- |
+| `deploy --set-env-vars="NOMBRE=..."` | Fija las variables del job (sustituye todas) |
+| `update --env-vars-file=variables.yaml` | Igual, desde un archivo YAML. Las variables que no están en el archivo **se borran** |
+| `execute --update-env-vars="NOMBRE=..."` | Cambia una variable **solo para esa ejecución**; el job no cambia |
+
+- **Los logs están en Cloud Logging**, no en el contenedor (que ya no existe). El filtro `resource.type=cloud_run_job AND resource.labels.job_name=...` selecciona los del job. Tardan unos segundos en llegar: por eso la pausa de 20 segundos.
+
+Ejecutar:
+
+```bash
+powershell -ExecutionPolicy Bypass -File solucion/nivel_07/crear_job.ps1
+```
+
+⏳ *Salida real pendiente.* Se espera ver, en los logs, `Hola Cloud Run al Mundo Docker...`, `Hola Alumnos del curso al Mundo Docker...` y `Hola Ejecucion puntual al Mundo Docker...`.
+
+**En la consola web:** *Cloud Run → Jobs → hola-mundo-job* muestra las ejecuciones, sus tareas y sus logs. Lo que hace el script se puede hacer también desde allí.
+
+### Lecciones del nivel 7
+
+- **La misma imagen del nivel 3**, sin cambios, ahora corre en Google Cloud: las variables de entorno la configuran.
+- **Definición y ejecución son cosas distintas:** se puede ejecutar muchas veces el mismo job, y cada ejecución queda registrada con su resultado.
+- **`--env-vars-file` reemplaza, `--update-env-vars` añade o cambia:** confundirlos borra variables sin querer.
+
+### Ejercicio del nivel 7
+
+Archivos: `ejercicios/nivel_07/crear_job.ps1` (TODO [1], [2], [4] y [5]) y `ejercicios/nivel_07/variables.yaml` (TODO [3]). Antes: el nivel 6.
+
+| TODO | Qué completar |
+| --- | --- |
+| **[1]** | `gcloud run jobs deploy` con la imagen, la región, la cuenta `$CUENTA_JOB` y `NOMBRE=Cloud Run` |
+| **[2]** | `gcloud run jobs execute ... --wait` |
+| **[3]** | En `variables.yaml`: `NOMBRE: Alumnos del curso` |
+| **[4]** | `gcloud run jobs update ... --env-vars-file=...` y otra ejecución |
+| **[5]** | `gcloud logging read` con el filtro del job |
+
+```bash
+pytest tests/test_nivel_07.py -v
+powershell -ExecutionPolicy Bypass -File ejercicios/nivel_07/crear_job.ps1
+```
+
+---
 
 # Parte 5 – Más allá del hola mundo
 
-> 🚧 **En construcción (etapa 4 del curso).** Niveles 8 (reintentos y códigos de salida), 9 (tareas en paralelo), 10 (Secret Manager) y 11 (Cloud Scheduler).
+Cada nivel de esta parte tiene su propio programa (`app.py`, con TODO) y su propio job. Los programas se pueden probar en tu equipo con Docker, **simulando** las variables que pone Cloud Run; después, el script los sube y los ejecuta en Google Cloud.
+
+## Nivel 8 – Reintentos y códigos de salida
+
+**Idea:** si una tarea termina con un código distinto de 0 (*Concepto 4*), Cloud Run la **reintenta**, hasta `--max-retries` veces. El programa de este nivel falla a propósito en los primeros intentos para verlo.
+
+Cloud Run le dice a cada intento qué número es en la variable `CLOUD_RUN_TASK_ATTEMPT` (0, 1, 2...). `FALLOS_SIMULADOS` dice cuántos intentos deben fallar.
+
+Archivo `solucion/nivel_08/app.py`:
+
+```python
+import os
+import sys
+
+
+# Lee una variable de entorno como número entero.
+# Si no existe, está vacía o no es un número, devuelve el valor por defecto.
+def leer_entero(nombre, por_defecto=0):
+    valor = os.getenv(nombre, "").strip()
+    try:
+        return int(valor) if valor else por_defecto
+    except ValueError:
+        return por_defecto
+
+
+# True si este intento debe fallar: los primeros `fallos_simulados` intentos fallan.
+# Los intentos se cuentan desde 0: con 2 fallos simulados, fallan el 0 y el 1.
+def debe_fallar(intento, fallos_simulados):
+    return intento < fallos_simulados
+
+
+def main():
+    # Cloud Run indica en CLOUD_RUN_TASK_ATTEMPT el número de intento de la tarea (0, 1, 2...)
+    intento = leer_entero("CLOUD_RUN_TASK_ATTEMPT")
+    fallos = leer_entero("FALLOS_SIMULADOS")
+
+    if debe_fallar(intento, fallos):
+        # Los errores van a stderr: Cloud Logging los marca con gravedad ERROR
+        print(f"Intento {intento}: error simulado ({fallos} fallos programados)", file=sys.stderr)
+        return 1
+
+    print(f"Intento {intento}: trabajo terminado")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+Probarlo con Docker, simulando tres intentos con 2 fallos (resultado real):
+
+```bash
+docker build -t curso-nivel08 solucion/nivel_08
+docker run --rm -e CLOUD_RUN_TASK_ATTEMPT=0 -e FALLOS_SIMULADOS=2 curso-nivel08
+```
+
+| `CLOUD_RUN_TASK_ATTEMPT` | Salida | Código |
+| --- | --- | --- |
+| 0 | `Intento 0: error simulado (2 fallos programados)` (en stderr) | 1 |
+| 1 | `Intento 1: error simulado (2 fallos programados)` (en stderr) | 1 |
+| 2 | `Intento 2: trabajo terminado` | 0 |
+
+Archivo `solucion/nivel_08/reintentos.ps1`:
+
+```powershell
+. "$PSScriptRoot/../config.ps1"
+
+$JOB_REINTENTOS = "reintentos-job"
+
+Write-Host "`n== 1. Construir y subir la imagen reintentos:$VERSION"
+$IMAGEN = Publicar-Imagen "reintentos" $PSScriptRoot
+
+Write-Host "`n== 2. Crear el job: hasta 3 reintentos por tarea, 2 fallos simulados"
+gcloud run jobs deploy $JOB_REINTENTOS --image=$IMAGEN --region=$REGION `
+    --service-account=$CUENTA_JOB --max-retries=3 --task-timeout=60s `
+    --set-env-vars="FALLOS_SIMULADOS=2"
+Comprobar-Paso "gcloud run jobs deploy"
+
+Write-Host "`n== 3. Ejecutarlo: los intentos 0 y 1 fallan, el 2 termina bien"
+gcloud run jobs execute $JOB_REINTENTOS --region=$REGION --wait
+Comprobar-Paso "gcloud run jobs execute"
+
+Write-Host "`n== 4. Una ejecución con 5 fallos: 1 intento + 3 reintentos no alcanzan"
+gcloud run jobs execute $JOB_REINTENTOS --region=$REGION --update-env-vars="FALLOS_SIMULADOS=5" --wait
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "La ejecución falló, como se esperaba: la tarea agotó sus reintentos (código $LASTEXITCODE)"
+} else {
+    throw "La ejecución debía fallar: revisa --max-retries y FALLOS_SIMULADOS"
+}
+
+Write-Host "`n== 5. Las ejecuciones del job"
+gcloud run jobs executions list --job=$JOB_REINTENTOS --region=$REGION --limit=2
+Comprobar-Paso "gcloud run jobs executions list"
+
+Write-Host "`n== 6. Los logs: ERROR para lo que el programa escribió en stderr"
+Start-Sleep -Seconds 20
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_REINTENTOS" `
+    --freshness=15m --limit=12 --format="value(timestamp,severity,textPayload)"
+Comprobar-Paso "gcloud logging read"
+```
+
+Puntos clave:
+
+- **`--max-retries=3`**: cada tarea puede intentarse hasta 4 veces (1 + 3 reintentos). Con 2 fallos simulados, el intento 2 termina bien y la ejecución es correcta.
+- **Con 5 fallos, los reintentos no alcanzan:** la ejecución falla, y `gcloud run jobs execute --wait` termina con error. El script lo **espera**: por eso, en ese paso, no usa `Comprobar-Paso`, sino que revisa `$LASTEXITCODE` al revés.
+- **`--task-timeout=60s`**: un intento que tarda más se detiene y cuenta como fallido. Evita que un programa colgado consuma recursos sin fin (el valor por defecto es 10 minutos).
+- **stderr es ERROR en Cloud Logging:** lo que el programa escribe con `print(..., file=sys.stderr)` aparece con gravedad `ERROR`, y lo de `print(...)` normal, como `INFO`/`DEFAULT`. Así se filtran los errores en la consola.
+
+⏳ *Salida real de Google Cloud pendiente.*
+
+### Lecciones del nivel 8
+
+- **El código de salida es la señal de fallo:** un programa que informa un error pero termina con 0 no se reintenta.
+- **Los reintentos sirven para fallos pasajeros** (una red que no responde, un servicio ocupado). Si el error se repite siempre, reintentar solo gasta tiempo y dinero.
+- **El programa debe poder repetirse sin efectos dobles** (*idempotencia*): si el intento 0 escribió la mitad de un archivo antes de fallar, el intento 1 no debe duplicarla.
+
+### Ejercicio del nivel 8
+
+Archivos: `ejercicios/nivel_08/app.py` (TODO [1] a [3]) y `ejercicios/nivel_08/reintentos.ps1` (TODO [4] y [5]).
+
+| TODO | Qué completar |
+| --- | --- |
+| **[1]** | `leer_entero`: la variable como entero, con valor por defecto si no existe, está vacía o no es un número |
+| **[2]** | `debe_fallar`: `True` para los primeros `fallos_simulados` intentos |
+| **[3]** | `main`: el error en stderr con código 1, o el éxito en stdout con código 0 |
+| **[4]** | `gcloud run jobs deploy` con `--max-retries=3`, `--task-timeout=60s` y `FALLOS_SIMULADOS=2` |
+| **[5]** | La ejecución con `FALLOS_SIMULADOS=5`, que debe fallar, y la comprobación al revés |
+
+```bash
+pytest tests/test_nivel_08.py -v
+powershell -ExecutionPolicy Bypass -File ejercicios/nivel_08/reintentos.ps1
+```
+
+## Nivel 9 – Tareas en paralelo
+
+**Idea:** una ejecución puede tener **varias tareas** que corren a la vez, cada una en su contenedor. Es la forma de procesar mucho trabajo en menos tiempo: diez archivos repartidos entre tres tareas.
+
+Cloud Run le dice a cada tarea quién es: `CLOUD_RUN_TASK_INDEX` (0, 1, 2...) y `CLOUD_RUN_TASK_COUNT` (el total). Con eso, cada una elige su parte.
+
+Archivo `solucion/nivel_09/app.py`:
+
+```python
+import os
+import sys
+
+
+# El trabajo que se reparte: diez archivos de ejemplo
+ARCHIVOS = [f"factura_{numero:03}.pdf" for numero in range(1, 11)]
+
+
+# Qué tarea soy y cuántas hay. Cloud Run lo indica en dos variables:
+#   CLOUD_RUN_TASK_INDEX: el número de esta tarea (0, 1, 2...)
+#   CLOUD_RUN_TASK_COUNT: el número total de tareas de la ejecución
+# Fuera de Cloud Run no existen: el programa se comporta como una única tarea.
+def leer_tarea():
+    indice = int(os.getenv("CLOUD_RUN_TASK_INDEX", "0"))
+    total = int(os.getenv("CLOUD_RUN_TASK_COUNT", "1"))
+    return indice, total
+
+
+# Los elementos que le tocan a una tarea: uno de cada `total`, empezando por `indice`.
+# Con 10 elementos y 3 tareas: la 0 recibe 4, la 1 recibe 3 y la 2 recibe 3.
+def repartir(elementos, indice, total):
+    return elementos[indice::total]
+
+
+def main():
+    indice, total = leer_tarea()
+    mios = repartir(ARCHIVOS, indice, total)
+
+    print(f"Tarea {indice + 1} de {total}: procesa {len(mios)} archivos")
+    for archivo in mios:
+        print(f"  Tarea {indice + 1}: {archivo} procesado")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+Probarlo con Docker, simulando las tres tareas (resultado real):
+
+```bash
+docker build -t curso-nivel09 solucion/nivel_09
+docker run --rm -e CLOUD_RUN_TASK_INDEX=0 -e CLOUD_RUN_TASK_COUNT=3 curso-nivel09
+```
+
+```text
+Tarea 1 de 3: procesa 4 archivos
+  Tarea 1: factura_001.pdf procesado
+  Tarea 1: factura_004.pdf procesado
+  Tarea 1: factura_007.pdf procesado
+  Tarea 1: factura_010.pdf procesado
+Tarea 2 de 3: procesa 3 archivos
+  Tarea 2: factura_002.pdf procesado
+  Tarea 2: factura_005.pdf procesado
+  Tarea 2: factura_008.pdf procesado
+Tarea 3 de 3: procesa 3 archivos
+  Tarea 3: factura_003.pdf procesado
+  Tarea 3: factura_006.pdf procesado
+  Tarea 3: factura_009.pdf procesado
+```
+
+(las tres ejecuciones juntas, con `CLOUD_RUN_TASK_INDEX` = 0, 1 y 2). Sin las variables, una sola tarea procesa los 10 archivos.
+
+Archivo `solucion/nivel_09/paralelo.ps1`:
+
+```powershell
+. "$PSScriptRoot/../config.ps1"
+
+$JOB_PARALELO = "paralelo-job"
+
+Write-Host "`n== 1. Construir y subir la imagen paralelo:$VERSION"
+$IMAGEN = Publicar-Imagen "paralelo" $PSScriptRoot
+
+Write-Host "`n== 2. Crear el job: 3 tareas por ejecución, las 3 a la vez"
+gcloud run jobs deploy $JOB_PARALELO --image=$IMAGEN --region=$REGION `
+    --service-account=$CUENTA_JOB --tasks=3 --parallelism=3
+Comprobar-Paso "gcloud run jobs deploy"
+
+Write-Host "`n== 3. Ejecutarlo y esperar a que terminen las 3 tareas"
+gcloud run jobs execute $JOB_PARALELO --region=$REGION --wait
+Comprobar-Paso "gcloud run jobs execute"
+
+Write-Host "`n== 4. Los logs de las tres tareas, en orden"
+Start-Sleep -Seconds 20
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_PARALELO" `
+    --freshness=15m --limit=20 --order=asc --format="value(textPayload)"
+Comprobar-Paso "gcloud logging read"
+```
+
+Puntos clave:
+
+- **`--tasks=3`**: cuántas tareas tiene cada ejecución. **`--parallelism=3`**: cuántas pueden correr a la vez (con `--parallelism=1`, irían una detrás de otra).
+- **`elementos[indice::total]`** reparte sin coordinación: cada tarea calcula su parte por su cuenta, y entre todas cubren cada elemento exactamente una vez.
+- **La ejecución termina bien solo si todas las tareas terminan bien.** Cada tarea se reintenta por separado (nivel 8).
+- **`--order=asc`** muestra los logs del más antiguo al más nuevo. Como las tareas corren a la vez, sus líneas pueden aparecer mezcladas.
+
+⏳ *Salida real de Google Cloud pendiente.*
+
+### Lecciones del nivel 9
+
+- **Paralelizar es repartir bien:** el programa debe saber qué parte le toca sin hablar con las demás tareas.
+- **Cada tarea es independiente:** no comparten memoria ni archivos. Si tienen que juntar resultados, los escriben en un lugar común (Cloud Storage, una base de datos).
+- **Más tareas no siempre es mejor:** cada una arranca un contenedor, y eso lleva unos segundos.
+
+### Ejercicio del nivel 9
+
+Archivos: `ejercicios/nivel_09/app.py` (TODO [1] a [3]) y `ejercicios/nivel_09/paralelo.ps1` (TODO [4] y [5]).
+
+| TODO | Qué completar |
+| --- | --- |
+| **[1]** | `leer_tarea`: `(indice, total)` de las variables, con `(0, 1)` si no existen |
+| **[2]** | `repartir`: uno de cada `total`, empezando por `indice` |
+| **[3]** | `main`: la línea de resumen y una línea por archivo |
+| **[4]** | `gcloud run jobs deploy` con `--tasks=3` y `--parallelism=3` |
+| **[5]** | `gcloud run jobs execute ... --wait` |
+
+```bash
+pytest tests/test_nivel_09.py -v
+powershell -ExecutionPolicy Bypass -File ejercicios/nivel_09/paralelo.ps1
+```
+
+## Nivel 10 – Secretos con Secret Manager
+
+**Idea:** una contraseña o clave de API **no** va en una variable de entorno normal (*Concepto 3*): se guarda en **Secret Manager**, solo la cuenta del job puede leerla, y Cloud Run se la entrega al programa al iniciar.
+
+```text
+Secret Manager: clave-api ──(permiso: secretAccessor para job-curso)──▶ Cloud Run
+                                                                          │
+                                                              variable CLAVE_API
+                                                                          ▼
+                                                                   app.py (la enmascara)
+```
+
+Archivo `solucion/nivel_10/app.py`:
+
+```python
+import os
+import sys
+
+
+# Oculta un valor secreto para poder mostrarlo en los logs:
+# deja ver los dos primeros caracteres y cambia el resto por asteriscos.
+# Los valores de 4 caracteres o menos se ocultan por completo.
+def enmascarar(valor):
+    if len(valor) <= 4:
+        return "*" * len(valor)
+    return valor[:2] + "*" * (len(valor) - 2)
+
+
+def main():
+    # Cloud Run entrega el secreto como una variable de entorno más (--set-secrets)
+    clave = os.getenv("CLAVE_API", "").strip()
+
+    if not clave:
+        print("Falta la variable CLAVE_API: el job necesita el secreto", file=sys.stderr)
+        return 1
+
+    # Nunca se escribe el secreto completo: los logs los pueden leer otras personas
+    print(f"Clave recibida: {enmascarar(clave)} ({len(clave)} caracteres)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+Probarlo con Docker (resultado real):
+
+| Comando | Salida | Código |
+| --- | --- | --- |
+| `docker run --rm -e CLAVE_API=abcdef123 curso-nivel10` | `Clave recibida: ab******* (9 caracteres)` | 0 |
+| `docker run --rm curso-nivel10` | `Falta la variable CLAVE_API: el job necesita el secreto` (en stderr) | 1 |
+
+Archivo `solucion/nivel_10/secreto.ps1`:
+
+```powershell
+. "$PSScriptRoot/../config.ps1"
+
+$JOB_SECRETO = "secreto-job"
+$SECRETO     = "clave-api"
+
+Write-Host "`n== 1. Construir y subir la imagen secreto:$VERSION"
+$IMAGEN = Publicar-Imagen "secreto" $PSScriptRoot
+
+Write-Host "`n== 2. Activar la API de Secret Manager"
+gcloud services enable secretmanager.googleapis.com
+Comprobar-Paso "gcloud services enable"
+
+Write-Host "`n== 3. Crear el secreto $SECRETO con su primer valor (si no existe)"
+if (-not (Existe-Recurso { gcloud secrets describe $SECRETO })) {
+    gcloud secrets create $SECRETO --replication-policy=automatic
+    Comprobar-Paso "gcloud secrets create"
+
+    $valor = $env:CLAVE_API_CURSO
+    if (-not $valor) { $valor = "curso-" + [guid]::NewGuid().ToString("N").Substring(0, 16) }
+    # El valor va en un archivo temporal, sin salto de línea al final, que se borra enseguida
+    $archivo = New-TemporaryFile
+    [IO.File]::WriteAllText($archivo.FullName, $valor)
+    gcloud secrets versions add $SECRETO --data-file=$($archivo.FullName)
+    $codigo = $LASTEXITCODE
+    Remove-Item $archivo.FullName
+    if ($codigo -ne 0) { throw "Falló: gcloud secrets versions add" }
+}
+
+Write-Host "`n== 4. Permiso para que la cuenta del job lea el secreto (y nada más)"
+gcloud secrets add-iam-policy-binding $SECRETO `
+    --member="serviceAccount:$CUENTA_JOB" --role="roles/secretmanager.secretAccessor"
+Comprobar-Paso "gcloud secrets add-iam-policy-binding"
+
+Write-Host "`n== 5. Crear el job: el secreto llega como la variable CLAVE_API"
+gcloud run jobs deploy $JOB_SECRETO --image=$IMAGEN --region=$REGION `
+    --service-account=$CUENTA_JOB --set-secrets="CLAVE_API=${SECRETO}:latest"
+Comprobar-Paso "gcloud run jobs deploy"
+
+Write-Host "`n== 6. Ejecutarlo y ver sus logs (la clave aparece enmascarada)"
+gcloud run jobs execute $JOB_SECRETO --region=$REGION --wait
+Comprobar-Paso "gcloud run jobs execute"
+Start-Sleep -Seconds 20
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB_SECRETO" `
+    --freshness=15m --limit=5 --format="value(timestamp,textPayload)"
+Comprobar-Paso "gcloud logging read"
+```
+
+Puntos clave:
+
+- **Un secreto tiene versiones.** `gcloud secrets create` crea el contenedor y `gcloud secrets versions add`, cada valor. `:latest` usa siempre la última; para cambiar la clave se añade otra versión, sin tocar el job.
+- **El valor nunca aparece en la línea de comandos ni en el historial:** se escribe en un archivo temporal **sin salto de línea al final** (un salto de línea formaría parte de la clave) y el archivo se borra enseguida. En bash, entra por la entrada estándar (`--data-file=-`).
+- **El permiso se da sobre el secreto, no sobre el proyecto:** `job-curso` puede leer `clave-api` y ningún otro secreto.
+- **`--set-secrets="CLAVE_API=clave-api:latest"`**: para el programa es una variable de entorno más; no necesita librerías de Google.
+- **Nunca se escribe el secreto en los logs:** los puede leer cualquiera con acceso al proyecto. Por eso `enmascarar`.
+
+⏳ *Salida real de Google Cloud pendiente.*
+
+### Lecciones del nivel 10
+
+- **Secretos fuera del código, de la imagen y de git:** la imagen se puede compartir sin exponer claves.
+- **Mínimo privilegio, en la práctica:** una cuenta de servicio por job, con permiso solo sobre lo que usa.
+- **Rotar una clave** es añadir una versión: la siguiente ejecución del job ya la usa.
+
+### Ejercicio del nivel 10
+
+Archivos: `ejercicios/nivel_10/app.py` (TODO [1] y [2]) y `ejercicios/nivel_10/secreto.ps1` (TODO [3] a [6]).
+
+| TODO | Qué completar |
+| --- | --- |
+| **[1]** | `enmascarar`: los dos primeros caracteres y asteriscos (todo asteriscos si son 4 o menos) |
+| **[2]** | `main`: leer `CLAVE_API`; error en stderr con código 1 si falta, o la confirmación enmascarada |
+| **[3]** | Activar `secretmanager.googleapis.com` |
+| **[4]** | Crear el secreto solo si no existe, y añadirle su valor (el bloque viene escrito como comentario) |
+| **[5]** | `gcloud secrets add-iam-policy-binding` con `roles/secretmanager.secretAccessor` para `$CUENTA_JOB` |
+| **[6]** | `gcloud run jobs deploy` con `--set-secrets="CLAVE_API=${SECRETO}:latest"` |
+
+```bash
+pytest tests/test_nivel_10.py -v
+powershell -ExecutionPolicy Bypass -File ejercicios/nivel_10/secreto.ps1
+```
+
+## Nivel 11 – Ejecución programada con Cloud Scheduler
+
+**Idea:** que el job del nivel 7 se ejecute **solo**, cada hora. **Cloud Scheduler** llama a la API de Cloud Run a la hora indicada, como lo haría `gcloud run jobs execute`, identificándose con una cuenta de servicio propia.
+
+```text
+Cloud Scheduler ──"0 * * * *"──▶ POST .../jobs/hola-mundo-job:run ──▶ Cloud Run: nueva ejecución
+   (programador-curso, con roles/run.invoker sobre el job)
+```
+
+Archivo `solucion/nivel_11/programar.ps1`:
+
+```powershell
+. "$PSScriptRoot/../config.ps1"
+
+$PROGRAMACION       = "hola-mundo-cada-hora"
+$CUENTA_PROGRAMADOR = "programador-curso@$PROYECTO.iam.gserviceaccount.com"
+# La dirección de la API de Cloud Run que ejecuta el job (lo mismo que gcloud run jobs execute)
+$URI_EJECUTAR = "https://$REGION-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/$PROYECTO/jobs/${JOB}:run"
+
+Write-Host "`n== 1. Activar la API de Cloud Scheduler"
+gcloud services enable cloudscheduler.googleapis.com
+Comprobar-Paso "gcloud services enable"
+
+Write-Host "`n== 2. Cuenta de servicio del programador (si no existe)"
+if (-not (Existe-Recurso { gcloud iam service-accounts describe $CUENTA_PROGRAMADOR })) {
+    gcloud iam service-accounts create programador-curso --display-name="Programador del curso Cloud Run"
+    Comprobar-Paso "gcloud iam service-accounts create"
+}
+
+Write-Host "`n== 3. Permiso para ejecutar el job $JOB (y solo ese job)"
+gcloud run jobs add-iam-policy-binding $JOB --region=$REGION `
+    --member="serviceAccount:$CUENTA_PROGRAMADOR" --role="roles/run.invoker"
+Comprobar-Paso "gcloud run jobs add-iam-policy-binding"
+
+Write-Host "`n== 4. Programar el job: cada hora, en punto (hora de Chile)"
+if (-not (Existe-Recurso { gcloud scheduler jobs describe $PROGRAMACION --location=$REGION })) {
+    gcloud scheduler jobs create http $PROGRAMACION --location=$REGION `
+        --schedule="0 * * * *" --time-zone="America/Santiago" `
+        --uri=$URI_EJECUTAR --http-method=POST `
+        --oauth-service-account-email=$CUENTA_PROGRAMADOR
+    Comprobar-Paso "gcloud scheduler jobs create http"
+}
+
+Write-Host "`n== 5. Forzar una ejecución ahora, sin esperar a la hora en punto"
+gcloud scheduler jobs run $PROGRAMACION --location=$REGION
+Comprobar-Paso "gcloud scheduler jobs run"
+
+Write-Host "`n== 6. Las últimas ejecuciones del job (la nueva tarda unos segundos en aparecer)"
+Start-Sleep -Seconds 30
+gcloud run jobs executions list --job=$JOB --region=$REGION --limit=3
+Comprobar-Paso "gcloud run jobs executions list"
+
+Write-Host "`nPara pausar la programación:  gcloud scheduler jobs pause $PROGRAMACION --location=$REGION"
+```
+
+Puntos clave:
+
+- **El horario es una expresión *cron*** de cinco campos: minuto, hora, día del mes, mes y día de la semana.
+
+| Expresión | Significado |
+| --- | --- |
+| `0 * * * *` | Al minuto 0 de cada hora |
+| `30 8 * * 1-5` | A las 8:30, de lunes a viernes |
+| `0 3 1 * *` | A las 3:00 del día 1 de cada mes |
+
+- **`--time-zone="America/Santiago"`**: sin zona horaria, el horario se interpreta en UTC, y el cambio de horario de verano lo desplazaría.
+- **Otra cuenta de servicio, con un solo permiso:** `programador-curso` puede ejecutar `hola-mundo-job` (`roles/run.invoker` sobre ese job) y nada más. Es distinta de `job-curso`, la cuenta **con la que corre** el job.
+- **`gcloud scheduler jobs run`** fuerza una ejecución ahora, para probar sin esperar a la hora en punto.
+- **Para detenerlo** sin borrarlo: `gcloud scheduler jobs pause`; para reanudarlo: `gcloud scheduler jobs resume`.
+
+⏳ *Salida real de Google Cloud pendiente.*
+
+### Lecciones del nivel 11
+
+- **Un job + un horario = un proceso automático**, sin servidores encendidos esperando: entre ejecución y ejecución no hay nada corriendo ni cobrando.
+- **Quién ejecuta y con qué permisos corre son dos identidades distintas:** el programador solo puede iniciar el job; el job, con su propia cuenta, hace el trabajo.
+- **Una programación olvidada sigue ejecutándose.** La Parte 6 la borra.
+
+### Ejercicio del nivel 11
+
+Archivo: `ejercicios/nivel_11/programar.ps1`. Antes: el nivel 7.
+
+| TODO | Qué completar |
+| --- | --- |
+| **[1]** | Activar `cloudscheduler.googleapis.com` |
+| **[2]** | Crear la cuenta `programador-curso` solo si no existe |
+| **[3]** | `gcloud run jobs add-iam-policy-binding` con `roles/run.invoker` para el programador |
+| **[4]** | `gcloud scheduler jobs create http` con el horario, la zona horaria, la URI y la cuenta, solo si no existe |
+| **[5]** | `gcloud scheduler jobs run` |
+
+```bash
+pytest tests/test_nivel_11.py -v
+powershell -ExecutionPolicy Bypass -File ejercicios/nivel_11/programar.ps1
+```
+
+---
 
 # Parte 6 – Limpieza
 
-> 🚧 **En construcción.** Nivel 12: borrar lo creado en Google Cloud.
+## Nivel 12 – Borrar lo creado en Google Cloud
+
+**Idea:** al terminar el curso, borrar todo lo que se creó, en orden inverso: primero lo que **usa** otras cosas (la programación usa el job; el job usa la imagen y el secreto) y al final lo que **es usado**.
+
+Archivo `solucion/nivel_12/limpiar.ps1`:
+
+```powershell
+. "$PSScriptRoot/../config.ps1"
+
+$PROGRAMACION = "hola-mundo-cada-hora"
+$JOBS         = @($JOB, "reintentos-job", "paralelo-job", "secreto-job")
+$SECRETO      = "clave-api"
+$CUENTAS      = @($CUENTA_JOB, "programador-curso@$PROYECTO.iam.gserviceaccount.com")
+
+Write-Host "`n== Se borrará lo creado por el curso en el proyecto $PROYECTO ($REGION)"
+
+Write-Host "`n== 1. La programación de Cloud Scheduler (nivel 11)"
+if (Existe-Recurso { gcloud scheduler jobs describe $PROGRAMACION --location=$REGION }) {
+    gcloud scheduler jobs delete $PROGRAMACION --location=$REGION
+    Comprobar-Paso "gcloud scheduler jobs delete"
+}
+
+Write-Host "`n== 2. Los jobs de Cloud Run (niveles 7 a 10)"
+foreach ($nombreJob in $JOBS) {
+    if (Existe-Recurso { gcloud run jobs describe $nombreJob --region=$REGION }) {
+        gcloud run jobs delete $nombreJob --region=$REGION
+        Comprobar-Paso "gcloud run jobs delete $nombreJob"
+    }
+}
+
+Write-Host "`n== 3. El secreto (nivel 10)"
+if (Existe-Recurso { gcloud secrets describe $SECRETO }) {
+    gcloud secrets delete $SECRETO
+    Comprobar-Paso "gcloud secrets delete"
+}
+
+Write-Host "`n== 4. Las cuentas de servicio (niveles 5 y 11)"
+foreach ($cuenta in $CUENTAS) {
+    if (Existe-Recurso { gcloud iam service-accounts describe $cuenta }) {
+        gcloud iam service-accounts delete $cuenta
+        Comprobar-Paso "gcloud iam service-accounts delete $cuenta"
+    }
+}
+
+Write-Host "`n== 5. El repositorio de Artifact Registry, con todas sus imágenes (nivel 6)"
+if (Existe-Recurso { gcloud artifacts repositories describe $REPOSITORIO --location=$REGION }) {
+    gcloud artifacts repositories delete $REPOSITORIO --location=$REGION
+    Comprobar-Paso "gcloud artifacts repositories delete"
+}
+
+Write-Host "`n== 6. Las imágenes del curso en tu equipo"
+$locales = docker image ls --format "{{.Repository}}:{{.Tag}}" |
+    Where-Object { $_ -like "hola-mundo:*" -or $_ -like "$REGION-docker.pkg.dev/$PROYECTO/*" }
+foreach ($imagen in $locales) { docker image rm $imagen | Out-Null; Write-Host "Borrada $imagen" }
+
+Write-Host "`n== 7. Lo que queda: debería estar todo vacío"
+gcloud run jobs list --region=$REGION
+gcloud artifacts repositories list --location=$REGION
+
+Write-Host "`nLas APIs activadas siguen activas, pero no cuestan nada si no se usan."
+Write-Host "Para borrar el proyecto entero:  gcloud projects delete $PROYECTO"
+```
+
+Puntos clave:
+
+- **Cada borrado comprueba antes si el recurso existe:** el script funciona aunque no se hayan hecho todos los niveles, y se puede repetir.
+- **Sin confirmación:** `config.ps1` desactiva las preguntas de `gcloud`. Conviene leer el script antes de ejecutarlo.
+- **`$nombreJob` y no `$job`:** en PowerShell las variables **no distinguen mayúsculas**, así que `$job` sería la misma variable que `$JOB` (el job del nivel 7) y la pisaría.
+- **Borrar el repositorio borra sus imágenes.** Es lo único del curso que ocupa almacenamiento de forma permanente.
+- **Las APIs quedan activas**, pero no cuestan nada si no se usan. Para no dejar rastro: `gcloud projects delete <proyecto>` borra el proyecto entero (se puede recuperar durante 30 días).
+
+Ejecutar:
+
+```bash
+powershell -ExecutionPolicy Bypass -File solucion/nivel_12/limpiar.ps1
+pytest tests/test_nivel_12.py -v -m gcp      # comprueba que no queda nada
+```
+
+⏳ *Salida real pendiente.*
+
+> Después de la limpieza, los tests `gcp` de los niveles 5 a 11 fallan (lo que comprueban ya no existe), y los del nivel 12 pasan. Es lo esperado.
+
+### Lecciones del nivel 12
+
+- **Limpiar es parte del trabajo:** en la nube, lo que se olvida encendido o guardado se sigue pagando.
+- **El orden importa:** borrar primero lo que depende de otras cosas evita errores y recursos huérfanos.
+- **Una alerta de presupuesto** (Paso 7) avisa si algo se quedó sin borrar.
+
+### Ejercicio del nivel 12
+
+Archivo: `ejercicios/nivel_12/limpiar.ps1`.
+
+| TODO | Qué completar |
+| --- | --- |
+| **[1]** | Recorrer `$JOBS` con `foreach ($nombreJob in $JOBS)` y borrar cada job que exista |
+| **[2]** | Borrar el secreto si existe |
+| **[3]** | Recorrer `$CUENTAS` y borrar cada cuenta de servicio que exista |
+| **[4]** | Borrar el repositorio si existe |
+
+```bash
+pytest tests/test_nivel_12.py -v -m "not gcp"
+powershell -ExecutionPolicy Bypass -File ejercicios/nivel_12/limpiar.ps1
+pytest tests/test_nivel_12.py -v -m gcp
+```
+
+---
 
 # Parte 7 – Solución de problemas
 
@@ -1007,3 +2008,13 @@ Los tests sin marca buscan cada comando en el script (sin contar los comentarios
 | Las tildes se ven mal en la consola (`TerminÃ³`) | La consola de Windows no usa UTF-8 | `$env:PYTHONUTF8=1` para Python; los `.ps1` del curso se guardan en UTF-8 con BOM |
 | Un test `docker` aparece como `SKIPPED` | Docker no está en marcha | Abrir Docker Desktop; los tests sin marca no lo necesitan |
 | `docker build` no ve un archivo (`COPY failed: file not found`) | El archivo está fuera de la carpeta de contexto, o en `.dockerignore` | Revisar la carpeta del final de `docker build` y el `.dockerignore` |
+| `gcloud : El término 'gcloud' no se reconoce...` | La terminal se abrió antes de instalar `gcloud` | Abrir una terminal nueva |
+| `ERROR: (gcloud.compute.project-info.describe) ... Compute Engine API has not been used` al final de `gcloud init` | `gcloud init` intenta fijar una zona de Compute Engine | Ignorarlo: la sesión y el proyecto quedaron configurados (Paso 6) |
+| El nivel 5 dice `no tiene facturación activa`, o `gcloud services enable` falla con `FAILED_PRECONDITION` / `billing` | El proyecto no tiene una cuenta de facturación abierta | Paso 7 |
+| `gcloud no tiene proyecto: ejecuta gcloud config set project ...` | No hay proyecto activo en `gcloud` | `gcloud config set project <ID>` |
+| `docker push` responde `denied` o `Unauthenticated request` | Docker no tiene credenciales para Artifact Registry | `gcloud auth configure-docker <región>-docker.pkg.dev` (nivel 6) |
+| La ejecución del job falla y sus logs dicen `exec format error` | La imagen es `arm64` (construida en un equipo ARM sin `--platform`) | Construir con `--platform linux/amd64` y volver a subirla (nivel 6) |
+| `gcloud logging read` no muestra nada | Los logs tardan unos segundos en llegar, o `--freshness` es muy corto | Esperar y repetir; aumentar `--freshness` |
+| El job del nivel 10 falla con `Permission denied on secret` | La cuenta del job no puede leer el secreto | Revisar el TODO [5] (`roles/secretmanager.secretAccessor` para `job-curso`) |
+| Cloud Scheduler registra `PERMISSION_DENIED` al ejecutar | La cuenta del programador no puede ejecutar el job | Revisar el TODO [3] del nivel 11 (`roles/run.invoker`) |
+| Los tests `gcp` fallan después del nivel 12 | La limpieza borró lo que comprueban | Es lo esperado (ver *Nivel 12*) |

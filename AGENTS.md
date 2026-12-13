@@ -33,6 +33,8 @@ pytest --solucion                                # los mismos tests contra soluc
 - Con los ejercicios sin resolver, casi todos los tests fallan: es lo esperado. Solo pasan los que revisan lo que el ejercicio ya trae resuelto.
 - Los tests `docker` construyen imágenes con etiquetas `curso-test-*` y las borran al terminar; se saltan si Docker no está en marcha.
 - Los tests `gcp` consultan el proyecto activo de `gcloud`; se saltan si no hay sesión o proyecto.
+- Los tests `gcp` del nivel 12 comprueban que la limpieza borró todo: pasan justo cuando fallan los `gcp` de los niveles 5 a 11. No esperes ver todos los `gcp` en verde a la vez.
+- La configuración común de los niveles 5 a 12 está en `config.ps1` (y `solucion/config.sh`): desactiva las preguntas de `gcloud` (`CLOUDSDK_CORE_DISABLE_PROMPTS=1`), así que los borrados no piden confirmación.
 - En Windows, si la consola muestra mal las tildes: `$env:PYTHONUTF8=1`.
 
 ## Si estás ayudando a un alumno a resolver un ejercicio

@@ -16,11 +16,14 @@
 #                instalado o no tiene sesión iniciada y proyecto elegido.
 
 import importlib.util
+import json
+import os
 import re
 import shutil
 import subprocess
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -142,6 +145,20 @@ def sin_completar(codigo, numero):
     return f"Completa el TODO [{numero}]" in codigo
 
 
+def contiene(codigo, patron):
+    """True si alguna línea del script cumple la expresión regular (sin distinguir mayúsculas)."""
+    return re.search(patron, codigo, re.IGNORECASE | re.MULTILINE) is not None
+
+
+def cada_comando_comprobado(codigo, patron):
+    """Comprueba que cada línea que empieza por `patron` va seguida de su Comprobar-Paso."""
+    lineas = codigo.splitlines()
+    for posicion, linea in enumerate(lineas):
+        if re.match(patron, linea, re.IGNORECASE):
+            siguiente = lineas[posicion + 1] if posicion + 1 < len(lineas) else ""
+            assert siguiente.startswith("Comprobar-Paso"),                 f"Después de «{linea}» falta su línea Comprobar-Paso"
+
+
 # ---------------------------------------------------------------------------
 # Docker
 # ---------------------------------------------------------------------------
@@ -209,3 +226,64 @@ def ejecutar_ps1(powershell, carpeta):
         )
 
     return _ejecutar
+
+
+# ---------------------------------------------------------------------------
+# Google Cloud
+# ---------------------------------------------------------------------------
+
+def _buscar_gcloud():
+    ruta = shutil.which("gcloud")
+    if ruta:
+        return ruta
+    # En Windows, una terminal abierta antes de instalar gcloud no tiene su carpeta en el PATH
+    local = os.environ.get("LOCALAPPDATA", "")
+    candidata = Path(local) / "Google/Cloud SDK/google-cloud-sdk/bin/gcloud.cmd"
+    return str(candidata) if local and candidata.exists() else None
+
+
+def valor_de_config(carpeta, variable):
+    """Lee un valor de config.ps1, p. ej. valor_de_config(carpeta, "REGION") → "us-central1"."""
+    texto = (carpeta / "config.ps1").read_text(encoding="utf-8-sig")
+    encontrado = re.search(rf'^\${variable}\s*=\s*"([^"]*)"', texto, re.MULTILINE)
+    assert encontrado, f"config.ps1 debe definir ${variable}"
+    return encontrado.group(1)
+
+
+@pytest.fixture(scope="session")
+def gcp(request):
+    """Los tests marcados gcp se saltan (skip) si gcloud no tiene sesión ni proyecto.
+
+    Devuelve un objeto con:
+      .proyecto, .region, .repositorio, .job   (de gcloud y de config.ps1)
+      .ejecutar("run", "jobs", "list")         → resultado del comando
+      .json("run", "jobs", "describe", "x")    → la respuesta como dict/list, o None si falla
+    """
+    ruta = _buscar_gcloud()
+    if ruta is None:
+        pytest.skip("gcloud no está instalado (se necesita desde el nivel 5)")
+
+    def _ejecutar(*argumentos):
+        return ejecutar([ruta, *argumentos], timeout=180,
+                        env={**os.environ, "CLOUDSDK_CORE_DISABLE_PROMPTS": "1"})
+
+    proyecto = _ejecutar("config", "get-value", "project").stdout.strip()
+    cuenta = _ejecutar("config", "get-value", "account").stdout.strip()
+    if not proyecto or not cuenta:
+        pytest.skip("gcloud no tiene sesión o proyecto: ejecuta gcloud init")
+
+    def _json(*argumentos):
+        resultado = _ejecutar(*argumentos, "--format=json")
+        if resultado.returncode != 0:
+            return None
+        return json.loads(resultado.stdout or "null")
+
+    carpeta = carpeta_a_verificar(request.config)
+    return SimpleNamespace(
+        proyecto=proyecto,
+        region=valor_de_config(carpeta, "REGION"),
+        repositorio=valor_de_config(carpeta, "REPOSITORIO"),
+        job=valor_de_config(carpeta, "JOB"),
+        ejecutar=_ejecutar,
+        json=_json,
+    )
