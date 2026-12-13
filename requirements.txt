@@ -1,2 +1,8 @@
-# Sin dependencias externas
-# Los archivos Python solo utilizan módulos de la librería estándar de Python
+# Dependencias del entorno de trabajo del curso (tu equipo, no las imágenes Docker).
+# Cada imagen tiene su propio requirements.txt dentro de la carpeta del nivel.
+
+# Tests de verificación de los ejercicios
+pytest>=8
+
+# Leer variables.yaml en los tests del nivel 7
+PyYAML>=6

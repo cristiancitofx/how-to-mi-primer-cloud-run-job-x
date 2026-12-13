@@ -1,0 +1,2 @@
+# Dependencias de la imagen Docker de este nivel.
+# El programa solo usa la librería estándar de Python: no hay ninguna.

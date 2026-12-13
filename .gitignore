@@ -1,70 +1,26 @@
-
-# Ignorar Entorno Virtual
-.venv/
+# Entorno virtual de Python
 venv/
-env/
-ENV/
+.venv/
 
-# Ignorar Variables de entorno locales (NO subir a repositorio)
+# Archivos generados por Python y pytest
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Variables de entorno locales: pueden tener valores sensibles (ver .env.ejemplo)
 .env
 .env.local
-.env.*.local
 
-# Ignorar Archivos de Python (compilados y caché)
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-pip-wheel-metadata/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# Ignorar IDE y Editor 
+# Configuración local del editor
 .vscode/
 .idea/
-*.swp
-*.swo
-*~
-.DS_Store
-.project
-.pydevproject
-.settings/
-*.sublime-project
-*.sublime-workspace
 
-# Ignorar Archivos de Testing
-.pytest_cache/
-.coverage
-htmlcov/
-.tox/
-.hypothesis/
-
-# Ignorar Archivos de Docker y Docker Compose
-Dockerfile*.bak
-docker-compose.override.yml
-
-# Ignorar rchivos temporales
+# Archivos temporales
 *.bak
 *.tmp
-*.temp
 *.log
-
-# Ignorar Archivos de Sistema Operativo
 Thumbs.db
 .DS_Store
+
+# Ignorar carpeta de respaldos
+respaldos/
