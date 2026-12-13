@@ -1844,7 +1844,54 @@ Puntos clave:
 - **La ejecución termina bien solo si todas las tareas terminan bien.** Cada tarea se reintenta por separado (nivel 8).
 - **`--order=asc`** muestra los logs del más antiguo al más nuevo. Como las tareas corren a la vez, sus líneas pueden aparecer mezcladas.
 
-⏳ *Salida real de Google Cloud pendiente.*
+Resultado real (primera ejecución; `[...]` marca líneas omitidas y las filas de puntos acortadas):
+
+```text
+== 1. Construir y subir la imagen paralelo:v1
+sha256:4fc34549b9e3458c6577cafbf7e0502ed48088cfcb36194fb015dcd2df181014
+us-central1-docker.pkg.dev/how-to-mi-primer-cloud-run-job/curso-cloud-run/paralelo:v1
+
+== 2. Crear el job: 3 tareas por ejecución, las 3 a la vez
+Deploying container to Cloud Run job [paralelo-job] in project [how-to-mi-primer-cloud-run-job] region [us-central1]
+Creating job...
+Done.
+Job [paralelo-job] has successfully been deployed.
+[...]
+
+== 3. Ejecutarlo y esperar a que terminen las 3 tareas
+Creating execution...
+Provisioning resources.............................done
+Starting execution...........[...]
+Running execution.........................................................done
+Done.
+Execution [paralelo-job-4rkw8] has successfully completed.
+[...]
+
+== 4. Los logs de las tres tareas, en orden
+Tarea 3 de 3: procesa 3 archivos
+  Tarea 3: factura_003.pdf procesado
+  Tarea 3: factura_006.pdf procesado
+  Tarea 3: factura_009.pdf procesado
+Tarea 2 de 3: procesa 3 archivos
+  Tarea 2: factura_002.pdf procesado
+  Tarea 2: factura_005.pdf procesado
+  Tarea 2: factura_008.pdf procesado
+Container called exit(0).
+Container called exit(0).
+Tarea 1 de 3: procesa 4 archivos
+  Tarea 1: factura_001.pdf procesado
+  Tarea 1: factura_004.pdf procesado
+  Tarea 1: factura_007.pdf procesado
+  Tarea 1: factura_010.pdf procesado
+Container called exit(0).
+```
+
+Cómo leerlo:
+
+- **Cada factura aparece una sola vez**, y entre las tres tareas están las diez: la 1 procesó cuatro (`001, 004, 007, 010`) y las otras dos, tres cada una.
+- **Las tareas corrieron a la vez:** la tarea 3 terminó antes que la 1, aunque `--order=asc` ordena por hora. Con `--parallelism=1` aparecerían en orden, y la ejecución tardaría unas tres veces más.
+- **La ejecución entera tardó unos dos minutos**, casi lo mismo que una sola tarea del nivel 7: el paralelismo divide el trabajo sin sumar los tiempos de arranque.
+- `gcloud run jobs executions list --job=paralelo-job` muestra `COMPLETE 3 / 3`: las tres tareas terminaron bien.
 
 ### Lecciones del nivel 9
 
